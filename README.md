@@ -1,5 +1,5 @@
 # CAD Generators
 
-Open **CAD Generators.html** in any modern browser (Chrome, Edge, Firefox). No Python, install or internet connection is needed. It contains both tools (Flex Wheel and Shaft Insert) and downloads STEP files directly. Dimensions are in mm.
+Open **index.html** or **CAD Generators.html** in any modern browser (Chrome, Edge, Firefox). Both pages contain the full project: Flex Wheel, Shaft Insert, and STEP → STL tools. No Python or install is needed. GitHub Pages uses `index.html` as the site homepage, so publishing the project folder at the repository root displays all tools.
 
 The old Python/batch version (app.py, *.bat) is no longer needed. It failed on other computers because the bundled .venv folder is tied to the original computer's path; do not copy .venv between machines.

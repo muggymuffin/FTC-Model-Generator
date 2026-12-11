@@ -1,195 +1,846 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Flex Wheel STEP Generator</title>
-  <style>
-    :root { color-scheme: light; --ink:#182321; --muted:#65736e; --line:#dce5e0; --accent:#087f68; --soft:#f2f7f4; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:#f5f7f5; color:var(--ink); font:16px/1.45 system-ui,Segoe UI,sans-serif; }
-    main { width:min(1050px, calc(100% - 32px)); margin:36px auto; }
-    header { margin-bottom:22px; }
-    h1 { margin:0 0 5px; font-size:clamp(1.6rem,3vw,2.2rem); }
-    p { margin:0; color:var(--muted); }
-    .layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr); gap:18px; align-items:start; }
-    section { background:white; border:1px solid var(--line); border-radius:16px; padding:22px; box-shadow:0 6px 22px #17352a0a; }
-    h2 { margin:0 0 16px; font-size:1.12rem; }
-    .fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-    label { display:block; font-size:.9rem; font-weight:650; }
-    input { width:100%; margin-top:6px; padding:10px 11px; border:1px solid #cbd7d1; border-radius:9px; background:#fff; color:var(--ink); font:inherit; }
-    input:focus { outline:3px solid #087f6825; border-color:var(--accent); }
-    .dimension-entry { display:grid; grid-template-columns:minmax(0,1fr) 68px; gap:6px; align-items:stretch; margin-top:6px; }
-    .dimension-entry input,.dimension-entry select { margin-top:0; }
-    small { display:block; margin-top:4px; color:var(--muted); font-weight:400; line-height:1.3; }
-    button { width:100%; margin-top:19px; padding:12px 16px; border:0; border-radius:10px; background:var(--accent); color:white; font:700 1rem system-ui,sans-serif; cursor:pointer; }
-    button:hover { background:#066c59; } button:disabled { opacity:.65; cursor:wait; }
-    #status { min-height:1.5em; margin-top:12px; font-size:.92rem; color:var(--muted); }
-    #status.error { color:#a33327; }
-    .preview { display:grid; place-items:center; min-height:320px; background:var(--soft); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-    .preview { perspective:700px; touch-action:none; cursor:grab; }
-    .preview:active { cursor:grabbing; }
-    .preview canvas { width:min(100%,440px); height:320px; touch-action:none; cursor:grab; }
-    .preview canvas:active { cursor:grabbing; }
-    .preview-tip { margin:7px 0 0; color:var(--muted); font-size:.8rem; text-align:center; }
-    svg { display:block; width:min(100%,360px); height:auto; }
-    .note { margin-top:14px; font-size:.87rem; }
-    @media(max-width:760px) { main { margin:22px auto; } .layout { grid-template-columns:1fr; } }
-    @media(max-width:430px) { .fields { grid-template-columns:1fr; } section { padding:17px; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAD Generators (Flex Wheel + Shaft Insert)</title>
+<style>
+  :root { color-scheme:light; --ink:#2b1a1d; --muted:#7a6569; --line:#e6d3d7; --accent:#7a1426; --soft:#faf4f5; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#ffffff; color:var(--ink); font:16px/1.45 system-ui,Segoe UI,sans-serif; }
+  main { width:min(1050px,calc(100% - 32px)); margin:0 auto 30px; } body { border-top:0; }
+  h1 { margin:0 0 5px; font-size:clamp(1.6rem,3vw,2.2rem); }
+  .muted { margin:0; color:var(--muted); } header p { margin:0; color:#f1dfe2; } header h1 { color:white; }
+  header { margin:0 0 18px; padding:22px 28px; background:var(--accent); color:white; border-radius:0 0 16px 16px; border-bottom:4px solid #c9a24b; }
+  .tabs { display:flex; gap:8px; margin-bottom:18px; }
+  .tabs button { width:auto; margin:0; padding:10px 18px; background:white; color:var(--ink); border:1px solid var(--line); }
+  .tabs button.active { background:var(--accent); color:white; border-color:var(--accent); }
+  .tabs button:hover { background:#f1e1e4; } .tabs button.active:hover { background:#560d1b; }
+  .tool[hidden] { display:none; }
+  .layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(290px,.9fr); gap:18px; align-items:start; }
+  section { padding:21px; background:white; border:1px solid var(--line); border-radius:16px; box-shadow:0 6px 22px #17352a0a; }
+  h2 { margin:0 0 15px; font-size:1.1rem; }
+  p { margin:0; color:var(--muted); }
+  .fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  label { display:block; font-size:.9rem; font-weight:650; }
+  input,select { width:100%; margin-top:6px; padding:10px; border:1px solid #d9c3c8; border-radius:9px; background:white; color:var(--ink); font:inherit; }
+  input:focus,select:focus { outline:3px solid #7a142625; border-color:var(--accent); }
+  .dimension-entry { display:grid; grid-template-columns:minmax(0,1fr) 68px; gap:6px; align-items:stretch; margin-top:6px; }
+  .dimension-entry input,.dimension-entry select { margin-top:0; }
+  small { display:block; margin-top:4px; color:var(--muted); font-weight:400; line-height:1.35; }
+  .field-wide { grid-column:1/-1; }
+  button { width:100%; margin-top:18px; padding:12px 16px; border:0; border-radius:10px; background:var(--accent); color:white; font:700 1rem system-ui,sans-serif; cursor:pointer; }
+  button:hover { background:#560d1b; } button:disabled { opacity:.65; cursor:wait; }
+  .status { min-height:1.4em; margin-top:12px; color:var(--muted); font-size:.92rem; } .status.error { color:#a33327; }
+  .preview { display:grid; place-items:center; min-height:300px; border:1px solid var(--line); border-radius:12px; background:#f2f7f4; overflow:hidden; touch-action:none; cursor:grab; }
+  .preview:active { cursor:grabbing; }
+  .preview canvas { width:min(100%,430px); height:310px; touch-action:none; }
+  .preview-tip { margin:7px 0 0; color:var(--muted); font-size:.8rem; text-align:center; }
+  .stack > section + section, .layout > section + section { margin-top:0; }
+  .measure-bar { display:flex; align-items:center; gap:12px; margin:0 0 16px; flex-wrap:wrap; }
+  .measure-bar b { font-size:.95rem; }
+  .mtoggle { display:inline-flex; border:2px solid var(--accent); border-radius:10px; overflow:hidden; }
+  .mtoggle button { width:auto; margin:0; padding:8px 18px; border-radius:0; background:white; color:var(--accent); font-size:.95rem; }
+  .mtoggle button.active { background:var(--accent); color:white; }
+  .mtype { font-weight:800; color:var(--accent); text-transform:uppercase; letter-spacing:.02em; }
+  .fit-help { display:grid; grid-template-columns:76px 1fr; align-items:center; gap:10px; margin-top:4px; padding:9px 11px; border-radius:10px; background:var(--soft); color:#4a3438; font-size:.82rem; }
+  .fit-help[hidden] { display:none; }
+  .fit-help svg { width:76px; height:58px; }
+  .fit-help p { margin:0; color:inherit; } .fit-help strong { color:var(--ink); }
+  .measure { margin:0; display:grid; grid-template-columns:1fr auto; gap:8px 14px; font-size:.93rem; }
+  .measure dt { color:var(--muted); } .measure dd { margin:0; font-variant-numeric:tabular-nums; text-align:right; }
+  .formula { padding:12px; margin-top:15px; border-radius:10px; background:var(--soft); color:#4a3438; font-size:.89rem; }
+  .note { margin-top:13px; font-size:.85rem; }
+  @media(max-width:740px) { .layout { grid-template-columns:1fr; } }
+  @media(max-width:430px) { .fields { grid-template-columns:1fr; } .field-wide { grid-column:auto; } section { padding:16px; } }
+</style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Flex Wheel STEP Generator</h1>
-    <p>Choose millimetres or inches beside each dimension. Generate a STEP file directly from this page.</p>
+    <h1>CAD Generators</h1>
+    <p>Everything runs in this one file, with no install, Python, or internet needed. Choose mm or inches on each dimension.</p>
   </header>
-  <div class="layout">
-    <section>
-      <h2>Wheel dimensions</h2>
-      <form id="wheel-form">
-        <div class="fields">
-          <label>Outer wheel radius
-            <input name="outer_radius" type="number" min="0.01" step="any" value="23.4823" required>
-            <small>Outside radius of the rim</small>
-          </label>
-          <label>Hub radius
-            <input name="hub_radius" type="number" min="0.01" step="any" value="10.0203" required>
-            <small>Outside radius of the hub</small>
-          </label>
-          <label>Spoke count
-            <input name="spoke_count" type="number" min="3" step="1" value="16" required>
-            <small>At least 3</small>
-          </label>
-          <label>Wheel height
-            <input name="wheel_height" type="number" min="0.01" step="any" value="10" required>
-            <small>Thickness along the wheel axis</small>
-          </label>
-          <label>Outer wall thickness
-            <input name="outer_wall_thickness" type="number" min="0.01" step="any" value="3.9624" required>
-            <small>Radial thickness of the rim</small>
-          </label>
-          <label>Spoke thickness
-            <input name="spoke_thickness" type="number" min="0.01" step="any" value="2" required>
-            <small>Width across each spoke</small>
-          </label>
-          <label class="field-wide">V angle <output id="spoke-angle-value" for="spoke-angle">140°</output>
-            <input id="spoke-angle" name="spoke_angle" type="range" min="80" max="180" step="1" value="140">
-            <small>Included angle at the V point. The point stays just beyond halfway toward the rim.</small>
-          </label>
-          <label class="field-wide">V point position <output id="spoke-v-position-value" for="spoke-v-position">72%</output>
-            <input id="spoke-v-position" name="spoke_v_position" type="range" min="55" max="90" step="1" value="72">
-            <small>Position along the spoke from the hub toward the rim.</small>
-          </label>
-          <label>Hub hole wall thickness
-            <input name="hub_hole_wall_thickness" type="number" min="0.01" step="any" value="4.064" required>
-            <small>Hub material between bore and outside</small>
-          </label>
-        </div>
-        <button id="generate" type="submit">Generate STEP file</button>
-        <div id="status" role="status" aria-live="polite"></div>
-      </form>
-    </section>
-    <section>
-      <h2>3D preview</h2>
-      <div class="preview"><canvas id="preview" aria-label="Interactive 3D flex wheel preview"></canvas></div>
-      <p class="preview-tip">Drag the preview to rotate it. Double click to reset.</p>
-      <p class="note">Preview updates as you change the outer radius, hub radius, spoke count, and spoke width.</p>
-    </section>
-    <section>
-      <h2>Estimated compression</h2>
-      <p id="estimate" aria-live="polite"></p>
-      <p class="note">Rough reference estimate: scales your wheel diameter using the supplied wheel's compression ratio. Assumes a geometrically similar wheel, same material, load, and setup. It does not simulate material or spoke stiffness, so real compression can differ.</p>
-    </section>
-    <section>
-      <h2>Supplied reference measurements</h2>
-      <p class="note">Free outside diameter 1.849 in; compressed diameter 0.950 in; total compression 0.899 in (0.4495 in per side). Edge-to-bore distance 0.690 in; rim wall 0.156 in; hub wall 0.160 in; spoke path length 0.660 in.</p>
-    </section>
+  <div class="tabs" role="tablist">
+    <button type="button" data-tab="wheel" class="active">Flex Wheel</button>
+    <button type="button" data-tab="insert">Shaft Insert</button>
+    <button type="button" data-tab="convert">STEP → STL</button>
+  </div>
+
+  <div class="measure-bar" id="measure-bar"><b>Measure circles by:</b><div class="mtoggle" role="group" aria-label="Radius or diameter"><button type="button" data-m="diameter" class="active">Diameter (⌀)</button><button type="button" data-m="radius">Radius (r)</button></div><span class="note" style="margin:0">Applies to circular size fields. Choose mm or inches separately beside each dimension.</span></div>
+
+  <!-- ===================== FLEX WHEEL ===================== -->
+  <div class="tool" id="tool-wheel">
+    <div class="layout">
+      <section>
+        <h2>Wheel dimensions</h2>
+        <form class="form">
+          <div class="fields">
+            <label>Outer wheel <span class="mtype"></span><input name="outer_radius" type="number" min="0.01" step="any" value="46.9646" required><small>Outside <span class="mtype"></span> of the rim</small></label>
+            <label>Hub <span class="mtype"></span><input name="hub_radius" type="number" min="0.01" step="any" value="20.0406" required><small>Outside <span class="mtype"></span> of the hub</small></label>
+            <label>Spoke count<input name="spoke_count" type="number" min="3" step="1" value="16" required><small>At least 3</small></label>
+            <label>Wheel height<input name="wheel_height" type="number" min="0.01" step="any" value="10" required><small>Thickness along the wheel axis</small></label>
+            <label>Outer wall thickness<input name="outer_wall_thickness" type="number" min="0.01" step="any" value="3.9624" required><small>Radial thickness of the rim</small></label>
+            <label>Spoke thickness<input name="spoke_thickness" type="number" min="0.01" step="any" value="2" required><small>Width across each spoke</small></label>
+            <label class="field-wide">V angle <output id="spoke-angle-value" for="spoke-angle">140°</output><input id="spoke-angle" name="spoke_angle" type="range" min="80" max="180" step="1" value="140"><small>Included angle at the V point. The point stays just beyond halfway toward the rim.</small></label>
+            <label class="field-wide">V point position <output id="spoke-v-position-value" for="spoke-v-position">72%</output><input id="spoke-v-position" name="spoke_v_position" type="range" min="55" max="90" step="1" value="72"><small>Position along the spoke from the hub toward the rim.</small></label>
+            <label>Hub hole wall thickness<input name="hub_hole_wall_thickness" type="number" min="0.01" step="any" value="4.064" required><small>Hub material between bore and outside</small></label>
+          </div>
+          <button class="generate" type="submit">Generate STEP file</button>
+          <button class="generate-stl" type="button" style="background:white;color:var(--accent);border:2px solid var(--accent);margin-top:10px">Generate STL file</button>
+          <div class="status" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+      <div>
+        <section>
+          <h2>3D preview</h2>
+          <div class="preview"><canvas class="canvas" aria-label="Interactive 3D flex wheel preview"></canvas></div>
+          <p class="preview-tip">Drag to rotate. Double click to reset.</p>
+        </section>
+        <section style="margin-top:18px">
+          <h2>Estimated compression</h2>
+          <p class="estimate" aria-live="polite"></p>
+          <p class="note">Rough estimate: scales your wheel diameter using the supplied reference wheel's compression ratio (free OD 1.849 in, compressed 0.950 in). Assumes a geometrically similar wheel, same material, load and setup; it does not simulate stiffness.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SHAFT INSERT ===================== -->
+  <div class="tool" id="tool-insert" hidden>
+    <div class="layout">
+      <section>
+        <h2>Insert dimensions</h2>
+        <form class="form">
+          <div class="fields">
+            <label>Outer <span class="mtype"></span><input name="outer_size" type="number" min="0.01" step="any" value="10" required></label>
+            <label style="display:none">Outer size means<select name="outer_size_mode"><option value="diameter">Diameter</option><option value="radius">Radius</option></select></label>
+            <label>Insert height<input name="height" type="number" min="0.01" step="any" value="10" required></label>
+            <label>Shaft cutout shape<select name="bore_shape" class="bore-shape"><option value="polygon" selected>FTC hex shaft</option><option value="circle">Round shaft / screw</option><option value="polygon-custom">Custom regular polygon</option></select></label>
+            <label>Spacer preset<select class="spacer-preset"><option value="hex-press">Hex shaft · press fit (7.0 mm)</option><option value="hex-slide" selected>Hex shaft · sliding fit (7.1 mm)</option><option value="hex-loose">Hex shaft · loose fit (7.2 mm)</option><option value="screw">Screw spacer · round bore (5.0 mm approx.)</option><option value="custom">Custom dimensions</option></select></label>
+            <label>Shaft cutout <span class="mtype"></span><input name="bore_size" type="number" min="0.01" step="any" value="7.1" required></label>
+            <label style="display:none">Cutout size means<select name="bore_size_mode"><option value="diameter" selected>Diameter</option><option value="radius">Radius</option></select></label>
+            <div class="field-wide polygon-options" hidden>
+              <div class="fields">
+                <label>Polygon edges<input name="polygon_edges" type="number" min="3" step="1" value="6"></label>
+                <label>Polygon fit<select name="polygon_fit"><option value="inscribed">Inscribed in the size circle</option><option value="circumscribed" selected>Circumscribed around the size circle</option></select></label>
+                <div class="fit-help field-wide">
+                  <svg class="fit-icon" viewBox="0 0 76 58" role="img" aria-label="Polygon fit">
+                    <circle cx="38" cy="29" r="20" fill="none" stroke="#9a7f84" stroke-width="1.5" stroke-dasharray="3 2"/>
+                    <polygon class="fit-polygon" points="38,7 57,18 57,40 38,51 19,40 19,18" fill="#f1d9de" stroke="#7a1426" stroke-width="2"/>
+                  </svg>
+                  <p><strong class="fit-title">Inscribed:</strong> <span class="fit-description"></span></p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="generate" type="submit">Generate STEP file</button>
+          <button class="generate-stl" type="button" style="background:white;color:var(--accent);border:2px solid var(--accent);margin-top:10px">Generate STL file</button>
+          <div class="status" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+      <div>
+        <section>
+          <h2>3D preview</h2>
+          <div class="preview"><canvas class="canvas" aria-label="Interactive 3D shaft insert preview"></canvas></div>
+          <p class="preview-tip">Drag to rotate. Double click to reset.</p>
+        </section>
+        <section style="margin-top:18px">
+          <h2>How the dimensions are used</h2>
+          <dl class="measure"></dl>
+          <div class="formula"></div>
+          <p class="note muted">Outer wall shown is the minimum radial material from the farthest bore corner to the outside. It must be positive.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <!-- ===================== STEP -> STL ===================== -->
+  <div class="tool" id="tool-convert" hidden>
+    <div class="layout">
+      <section>
+        <h2>Convert a STEP file to STL</h2>
+        <p>Choose or drop a <code>.step</code> / <code>.stp</code> file. It is converted on this computer and never uploaded.</p>
+        <label class="drop" style="display:block;margin-top:16px;padding:28px 16px;border:2px dashed #d9c3c8;border-radius:12px;text-align:center;cursor:pointer;background:#faf4f5">
+          <span class="drop-text">Click to choose a STEP file, or drag it here</span>
+          <input type="file" class="file" accept=".step,.stp,.STEP,.STP" style="display:none">
+        </label>
+        <button class="convert-btn" type="button" disabled>Convert and download STL</button>
+        <div class="status" role="status" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>Notes</h2>
+        <p class="note" style="margin-top:0">Output is a binary STL in millimetres, ready for slicers. Flat and cylindrical faces (extrusions, holes, bores, rounds) are converted. Files that use other surface types (splines, spheres, cones, fillets on freeform shapes) may be missing those faces, and the page will tell you if that happens. Files made by this tool always convert fully.</p>
+      </section>
+    </div>
   </div>
 </main>
+
 <script>
-  const form = document.querySelector('#wheel-form');
-  const preview = document.querySelector('#preview');
-  const status = document.querySelector('#status');
-  const estimate = document.querySelector('#estimate');
-  const button = document.querySelector('#generate');
-  let viewX=-.72,viewY=-.35,dragAt=null;
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(t="undefined"!=typeof globalThis?globalThis:t||self).polygonClipping=e()}(this,(function(){"use strict";
+/**
+     * splaytree v3.1.2
+     * Fast Splay tree for Node and browser
+     *
+     * @author Alexander Milevski <info@w8r.name>
+     * @license MIT
+     * @preserve
+     */
+/*! *****************************************************************************
+    Copyright (c) Microsoft Corporation. All rights reserved.
+    Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+    this file except in compliance with the License. You may obtain a copy of the
+    License at http://www.apache.org/licenses/LICENSE-2.0
 
-  function installUnitControls(form,names){for(const name of names){const input=form.elements[name],wrap=document.createElement('span'),select=document.createElement('select');wrap.className='dimension-entry';select.setAttribute('aria-label',`${name.replaceAll('_',' ')} unit`);select.innerHTML='<option value="mm">mm</option><option value="in">in</option>';input.before(wrap);wrap.append(input,select);const updateMin=()=>input.min=select.value==='in'?'0.0004':'0.01';select.addEventListener('change',()=>{const value=Number(input.value);if(Number.isFinite(value))input.value=(value*(select.value==='in'?1/25.4:25.4)).toFixed(6).replace(/\.?0+$/,'');updateMin();input.dispatchEvent(new Event('input',{bubbles:true}));});updateMin();}}
-  function toMillimetres(name,value=form.elements[name].value){const unit=form.elements[name].closest('.dimension-entry').querySelector('select').value;return Number(value)*(unit==='in'?25.4:1);}
-  installUnitControls(form,['outer_radius','hub_radius','wheel_height','outer_wall_thickness','spoke_thickness','hub_hole_wall_thickness']);
+    THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
+    WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
+    MERCHANTABLITY OR NON-INFRINGEMENT.
 
-  function drawPreview() {
-    const v = Object.fromEntries(new FormData(form).entries());
-    const R = toMillimetres('outer_radius'), hub = toMillimetres('hub_radius');
-    const wall = toMillimetres('outer_wall_thickness'), width = toMillimetres('spoke_thickness');
-    const count = Math.max(0, Math.min(100, Math.floor(Number(v.spoke_count) || 0)));
-    const inner = R - wall;
-    const depth=Math.max(toMillimetres('wheel_height')||0,0);
-    drawWheelSolid(preview,R,hub,inner,Math.max(toMillimetres('hub_hole_wall_thickness')||0,0),count,width,depth,Number(v.spoke_angle)*Math.PI/180,Number(v.spoke_v_position));
-    if (!(R > 0 && hub > 0 && inner > hub)) {
-      estimate.textContent='The rim inner radius must be larger than the hub radius.';
-      return;
+    See the Apache Version 2.0 License for specific language governing permissions
+    and limitations under the License.
+    ***************************************************************************** */function t(t,e){var n,r,i,o,s={label:0,sent:function(){if(1&i[0])throw i[1];return i[1]},trys:[],ops:[]};return o={next:l(0),throw:l(1),return:l(2)},"function"==typeof Symbol&&(o[Symbol.iterator]=function(){return this}),o;function l(o){return function(l){return function(o){if(n)throw new TypeError("Generator is already executing.");for(;s;)try{if(n=1,r&&(i=2&o[0]?r.return:o[0]?r.throw||((i=r.return)&&i.call(r),0):r.next)&&!(i=i.call(r,o[1])).done)return i;switch(r=0,i&&(o=[2&o[0],i.value]),o[0]){case 0:case 1:i=o;break;case 4:return s.label++,{value:o[1],done:!1};case 5:s.label++,r=o[1],o=[0];continue;case 7:o=s.ops.pop(),s.trys.pop();continue;default:if(!(i=s.trys,(i=i.length>0&&i[i.length-1])||6!==o[0]&&2!==o[0])){s=0;continue}if(3===o[0]&&(!i||o[1]>i[0]&&o[1]<i[3])){s.label=o[1];break}if(6===o[0]&&s.label<i[1]){s.label=i[1],i=o;break}if(i&&s.label<i[2]){s.label=i[2],s.ops.push(o);break}i[2]&&s.ops.pop(),s.trys.pop();continue}o=e.call(t,s)}catch(t){o=[6,t],r=0}finally{n=i=0}if(5&o[0])throw o[1];return{value:o[0]?o[1]:void 0,done:!0}}([o,l])}}}var e=function(t,e){this.next=null,this.key=t,this.data=e,this.left=null,this.right=null};function n(t,e){return t>e?1:t<e?-1:0}function r(t,n,r){for(var i=new e(null,null),o=i,s=i;;){var l=r(t,n.key);if(l<0){if(null===n.left)break;if(r(t,n.left.key)<0){var h=n.left;if(n.left=h.right,h.right=n,null===(n=h).left)break}s.left=n,s=n,n=n.left}else{if(!(l>0))break;if(null===n.right)break;if(r(t,n.right.key)>0){h=n.right;if(n.right=h.left,h.left=n,null===(n=h).right)break}o.right=n,o=n,n=n.right}}return o.right=n.left,s.left=n.right,n.left=i.right,n.right=i.left,n}function i(t,n,i,o){var s=new e(t,n);if(null===i)return s.left=s.right=null,s;var l=o(t,(i=r(t,i,o)).key);return l<0?(s.left=i.left,s.right=i,i.left=null):l>=0&&(s.right=i.right,s.left=i,i.right=null),s}function o(t,e,n){var i=null,o=null;if(e){var s=n((e=r(t,e,n)).key,t);0===s?(i=e.left,o=e.right):s<0?(o=e.right,e.right=null,i=e):(i=e.left,e.left=null,o=e)}return{left:i,right:o}}function s(t,e,n,r,i){if(t){r(e+(n?"└── ":"├── ")+i(t)+"\n");var o=e+(n?"    ":"│   ");t.left&&s(t.left,o,!1,r,i),t.right&&s(t.right,o,!0,r,i)}}var l=function(){function l(t){void 0===t&&(t=n),this._root=null,this._size=0,this._comparator=t}return l.prototype.insert=function(t,e){return this._size++,this._root=i(t,e,this._root,this._comparator)},l.prototype.add=function(t,n){var i=new e(t,n);null===this._root&&(i.left=i.right=null,this._size++,this._root=i);var o=this._comparator,s=r(t,this._root,o),l=o(t,s.key);return 0===l?this._root=s:(l<0?(i.left=s.left,i.right=s,s.left=null):l>0&&(i.right=s.right,i.left=s,s.right=null),this._size++,this._root=i),this._root},l.prototype.remove=function(t){this._root=this._remove(t,this._root,this._comparator)},l.prototype._remove=function(t,e,n){var i;return null===e?null:0===n(t,(e=r(t,e,n)).key)?(null===e.left?i=e.right:(i=r(t,e.left,n)).right=e.right,this._size--,i):e},l.prototype.pop=function(){var t=this._root;if(t){for(;t.left;)t=t.left;return this._root=r(t.key,this._root,this._comparator),this._root=this._remove(t.key,this._root,this._comparator),{key:t.key,data:t.data}}return null},l.prototype.findStatic=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return e;e=r<0?e.left:e.right}return null},l.prototype.find=function(t){return this._root&&(this._root=r(t,this._root,this._comparator),0!==this._comparator(t,this._root.key))?null:this._root},l.prototype.contains=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return!0;e=r<0?e.left:e.right}return!1},l.prototype.forEach=function(t,e){for(var n=this._root,r=[],i=!1;!i;)null!==n?(r.push(n),n=n.left):0!==r.length?(n=r.pop(),t.call(e,n),n=n.right):i=!0;return this},l.prototype.range=function(t,e,n,r){for(var i=[],o=this._comparator,s=this._root;0!==i.length||s;)if(s)i.push(s),s=s.left;else{if(o((s=i.pop()).key,e)>0)break;if(o(s.key,t)>=0&&n.call(r,s))return this;s=s.right}return this},l.prototype.keys=function(){var t=[];return this.forEach((function(e){var n=e.key;return t.push(n)})),t},l.prototype.values=function(){var t=[];return this.forEach((function(e){var n=e.data;return t.push(n)})),t},l.prototype.min=function(){return this._root?this.minNode(this._root).key:null},l.prototype.max=function(){return this._root?this.maxNode(this._root).key:null},l.prototype.minNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.left;)t=t.left;return t},l.prototype.maxNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.right;)t=t.right;return t},l.prototype.at=function(t){for(var e=this._root,n=!1,r=0,i=[];!n;)if(e)i.push(e),e=e.left;else if(i.length>0){if(e=i.pop(),r===t)return e;r++,e=e.right}else n=!0;return null},l.prototype.next=function(t){var e=this._root,n=null;if(t.right){for(n=t.right;n.left;)n=n.left;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?(n=e,e=e.left):e=e.right}return n},l.prototype.prev=function(t){var e=this._root,n=null;if(null!==t.left){for(n=t.left;n.right;)n=n.right;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?e=e.left:(n=e,e=e.right)}return n},l.prototype.clear=function(){return this._root=null,this._size=0,this},l.prototype.toList=function(){return function(t){var n=t,r=[],i=!1,o=new e(null,null),s=o;for(;!i;)n?(r.push(n),n=n.left):r.length>0?n=(n=s=s.next=r.pop()).right:i=!0;return s.next=null,o.next}(this._root)},l.prototype.load=function(t,n,r){void 0===n&&(n=[]),void 0===r&&(r=!1);var i=t.length,o=this._comparator;if(r&&f(t,n,0,i-1,o),null===this._root)this._root=h(t,n,0,i),this._size=i;else{var s=function(t,n,r){var i=new e(null,null),o=i,s=t,l=n;for(;null!==s&&null!==l;)r(s.key,l.key)<0?(o.next=s,s=s.next):(o.next=l,l=l.next),o=o.next;null!==s?o.next=s:null!==l&&(o.next=l);return i.next}(this.toList(),function(t,n){for(var r=new e(null,null),i=r,o=0;o<t.length;o++)i=i.next=new e(t[o],n[o]);return i.next=null,r.next}(t,n),o);i=this._size+i,this._root=u({head:s},0,i)}return this},l.prototype.isEmpty=function(){return null===this._root},Object.defineProperty(l.prototype,"size",{get:function(){return this._size},enumerable:!0,configurable:!0}),Object.defineProperty(l.prototype,"root",{get:function(){return this._root},enumerable:!0,configurable:!0}),l.prototype.toString=function(t){void 0===t&&(t=function(t){return String(t.key)});var e=[];return s(this._root,"",!0,(function(t){return e.push(t)}),t),e.join("")},l.prototype.update=function(t,e,n){var s=this._comparator,l=o(t,this._root,s),h=l.left,u=l.right;s(t,e)<0?u=i(e,n,u,s):h=i(e,n,h,s),this._root=function(t,e,n){return null===e?t:(null===t||((e=r(t.key,e,n)).left=t),e)}(h,u,s)},l.prototype.split=function(t){return o(t,this._root,this._comparator)},l.prototype[Symbol.iterator]=function(){var e,n,r;return t(this,(function(t){switch(t.label){case 0:e=this._root,n=[],r=!1,t.label=1;case 1:return r?[3,6]:null===e?[3,2]:(n.push(e),e=e.left,[3,5]);case 2:return 0===n.length?[3,4]:[4,e=n.pop()];case 3:return t.sent(),e=e.right,[3,5];case 4:r=!0,t.label=5;case 5:return[3,1];case 6:return[2]}}))},l}();function h(t,n,r,i){var o=i-r;if(o>0){var s=r+Math.floor(o/2),l=t[s],u=n[s],f=new e(l,u);return f.left=h(t,n,r,s),f.right=h(t,n,s+1,i),f}return null}function u(t,e,n){var r=n-e;if(r>0){var i=e+Math.floor(r/2),o=u(t,e,i),s=t.head;return s.left=o,t.head=t.head.next,s.right=u(t,i+1,n),s}return null}function f(t,e,n,r,i){if(!(n>=r)){for(var o=t[n+r>>1],s=n-1,l=r+1;;){do{s++}while(i(t[s],o)<0);do{l--}while(i(t[l],o)>0);if(s>=l)break;var h=t[s];t[s]=t[l],t[l]=h,h=e[s],e[s]=e[l],e[l]=h}f(t,e,n,l,i),f(t,e,l+1,r,i)}}const c=(t,e)=>t.ll.x<=e.x&&e.x<=t.ur.x&&t.ll.y<=e.y&&e.y<=t.ur.y,p=(t,e)=>{if(e.ur.x<t.ll.x||t.ur.x<e.ll.x||e.ur.y<t.ll.y||t.ur.y<e.ll.y)return null;const n=t.ll.x<e.ll.x?e.ll.x:t.ll.x,r=t.ur.x<e.ur.x?t.ur.x:e.ur.x;return{ll:{x:n,y:t.ll.y<e.ll.y?e.ll.y:t.ll.y},ur:{x:r,y:t.ur.y<e.ur.y?t.ur.y:e.ur.y}}};let g=Number.EPSILON;void 0===g&&(g=Math.pow(2,-52));const a=g*g,y=(t,e)=>{if(-g<t&&t<g&&-g<e&&e<g)return 0;const n=t-e;return n*n<a*t*e?0:t<e?-1:1};class x{constructor(){this.tree=new l,this.round(0)}round(t){const e=this.tree.add(t),n=this.tree.prev(e);if(null!==n&&0===y(e.key,n.key))return this.tree.remove(t),n.key;const r=this.tree.next(e);return null!==r&&0===y(e.key,r.key)?(this.tree.remove(t),r.key):t}}const b=new class{constructor(){this.reset()}reset(){this.xRounder=new x,this.yRounder=new x}round(t,e){return{x:this.xRounder.round(t),y:this.yRounder.round(e)}}},v=11102230246251565e-32,d=134217729,m=(3+8*v)*v;function E(t,e,n,r,i){let o,s,l,h,u=e[0],f=r[0],c=0,p=0;f>u==f>-u?(o=u,u=e[++c]):(o=f,f=r[++p]);let g=0;if(c<t&&p<n)for(f>u==f>-u?(s=u+o,l=o-(s-u),u=e[++c]):(s=f+o,l=o-(s-f),f=r[++p]),o=s,0!==l&&(i[g++]=l);c<t&&p<n;)f>u==f>-u?(s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c]):(s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p]),o=s,0!==l&&(i[g++]=l);for(;c<t;)s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c],o=s,0!==l&&(i[g++]=l);for(;p<n;)s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p],o=s,0!==l&&(i[g++]=l);return 0===o&&0!==g||(i[g++]=o),g}function S(t){return new Float64Array(t)}const _=22204460492503146e-32,w=11093356479670487e-47,k=S(4),R=S(8),I=S(12),P=S(16),N=S(4);function A(t,e,n,r,i,o){const s=(e-o)*(n-i),l=(t-i)*(r-o),h=s-l,u=Math.abs(s+l);return Math.abs(h)>=33306690738754716e-32*u?h:-function(t,e,n,r,i,o,s){let l,h,u,f,c,p,g,a,y,x,b,v,S,A,O,L,$,M;const z=t-i,B=n-i,G=e-o,T=r-o;A=z*T,p=d*z,g=p-(p-z),a=z-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=G*B,p=d*G,g=p-(p-G),a=G-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,k[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,k[1]=S-(b+c)+(c-L),M=v+b,c=M-v,k[2]=v-(M-c)+(b-c),k[3]=M;let q=function(t,e){let n=e[0];for(let r=1;r<t;r++)n+=e[r];return n}(4,k),C=_*s;if(q>=C||-q>=C)return q;if(c=t-z,l=t-(z+c)+(c-i),c=n-B,u=n-(B+c)+(c-i),c=e-G,h=e-(G+c)+(c-o),c=r-T,f=r-(T+c)+(c-o),0===l&&0===h&&0===u&&0===f)return q;if(C=w*s+m*Math.abs(q),q+=z*f+T*l-(G*u+B*h),q>=C||-q>=C)return q;A=l*T,p=d*l,g=p-(p-l),a=l-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=h*B,p=d*h,g=p-(p-h),a=h-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const F=E(4,k,4,N,R);A=z*f,p=d*z,g=p-(p-z),a=z-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=G*u,p=d*G,g=p-(p-G),a=G-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const j=E(F,R,4,N,I);A=l*f,p=d*l,g=p-(p-l),a=l-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=h*u,p=d*h,g=p-(p-h),a=h-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const U=E(j,I,4,N,P);return P[U-1]}(t,e,n,r,i,o,u)}const O=(t,e)=>t.x*e.y-t.y*e.x,L=(t,e)=>t.x*e.x+t.y*e.y,$=(t,e,n)=>{const r=A(t.x,t.y,e.x,e.y,n.x,n.y);return r>0?-1:r<0?1:0},M=t=>Math.sqrt(L(t,t)),z=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return O(i,r)/M(i)/M(r)},B=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return L(i,r)/M(i)/M(r)},G=(t,e,n)=>0===e.y?null:{x:t.x+e.x/e.y*(n-t.y),y:n},T=(t,e,n)=>0===e.x?null:{x:n,y:t.y+e.y/e.x*(n-t.x)};class q{static compare(t,e){const n=q.comparePoints(t.point,e.point);return 0!==n?n:(t.point!==e.point&&t.link(e),t.isLeft!==e.isLeft?t.isLeft?1:-1:F.compare(t.segment,e.segment))}static comparePoints(t,e){return t.x<e.x?-1:t.x>e.x?1:t.y<e.y?-1:t.y>e.y?1:0}constructor(t,e){void 0===t.events?t.events=[this]:t.events.push(this),this.point=t,this.isLeft=e}link(t){if(t.point===this.point)throw new Error("Tried to link already linked events");const e=t.point.events;for(let t=0,n=e.length;t<n;t++){const n=e[t];this.point.events.push(n),n.point=this.point}this.checkForConsuming()}checkForConsuming(){const t=this.point.events.length;for(let e=0;e<t;e++){const n=this.point.events[e];if(void 0===n.segment.consumedBy)for(let r=e+1;r<t;r++){const t=this.point.events[r];void 0===t.consumedBy&&(n.otherSE.point.events===t.otherSE.point.events&&n.segment.consume(t.segment))}}}getAvailableLinkedEvents(){const t=[];for(let e=0,n=this.point.events.length;e<n;e++){const n=this.point.events[e];n!==this&&!n.segment.ringOut&&n.segment.isInResult()&&t.push(n)}return t}getLeftmostComparator(t){const e=new Map,n=n=>{const r=n.otherSE;e.set(n,{sine:z(this.point,t.point,r.point),cosine:B(this.point,t.point,r.point)})};return(t,r)=>{e.has(t)||n(t),e.has(r)||n(r);const{sine:i,cosine:o}=e.get(t),{sine:s,cosine:l}=e.get(r);return i>=0&&s>=0?o<l?1:o>l?-1:0:i<0&&s<0?o<l?-1:o>l?1:0:s<i?-1:s>i?1:0}}}let C=0;class F{static compare(t,e){const n=t.leftSE.point.x,r=e.leftSE.point.x,i=t.rightSE.point.x,o=e.rightSE.point.x;if(o<n)return 1;if(i<r)return-1;const s=t.leftSE.point.y,l=e.leftSE.point.y,h=t.rightSE.point.y,u=e.rightSE.point.y;if(n<r){if(l<s&&l<h)return 1;if(l>s&&l>h)return-1;const n=t.comparePoint(e.leftSE.point);if(n<0)return 1;if(n>0)return-1;const r=e.comparePoint(t.rightSE.point);return 0!==r?r:-1}if(n>r){if(s<l&&s<u)return-1;if(s>l&&s>u)return 1;const n=e.comparePoint(t.leftSE.point);if(0!==n)return n;const r=t.comparePoint(e.rightSE.point);return r<0?1:r>0?-1:1}if(s<l)return-1;if(s>l)return 1;if(i<o){const n=e.comparePoint(t.rightSE.point);if(0!==n)return n}if(i>o){const n=t.comparePoint(e.rightSE.point);if(n<0)return 1;if(n>0)return-1}if(i!==o){const t=h-s,e=i-n,f=u-l,c=o-r;if(t>e&&f<c)return 1;if(t<e&&f>c)return-1}return i>o?1:i<o||h<u?-1:h>u?1:t.id<e.id?-1:t.id>e.id?1:0}constructor(t,e,n,r){this.id=++C,this.leftSE=t,t.segment=this,t.otherSE=e,this.rightSE=e,e.segment=this,e.otherSE=t,this.rings=n,this.windings=r}static fromRing(t,e,n){let r,i,o;const s=q.comparePoints(t,e);if(s<0)r=t,i=e,o=1;else{if(!(s>0))throw new Error(`Tried to create degenerate segment at [${t.x}, ${t.y}]`);r=e,i=t,o=-1}const l=new q(r,!0),h=new q(i,!1);return new F(l,h,[n],[o])}replaceRightSE(t){this.rightSE=t,this.rightSE.segment=this,this.rightSE.otherSE=this.leftSE,this.leftSE.otherSE=this.rightSE}bbox(){const t=this.leftSE.point.y,e=this.rightSE.point.y;return{ll:{x:this.leftSE.point.x,y:t<e?t:e},ur:{x:this.rightSE.point.x,y:t>e?t:e}}}vector(){return{x:this.rightSE.point.x-this.leftSE.point.x,y:this.rightSE.point.y-this.leftSE.point.y}}isAnEndpoint(t){return t.x===this.leftSE.point.x&&t.y===this.leftSE.point.y||t.x===this.rightSE.point.x&&t.y===this.rightSE.point.y}comparePoint(t){if(this.isAnEndpoint(t))return 0;const e=this.leftSE.point,n=this.rightSE.point,r=this.vector();if(e.x===n.x)return t.x===e.x?0:t.x<e.x?1:-1;const i=(t.y-e.y)/r.y,o=e.x+i*r.x;if(t.x===o)return 0;const s=(t.x-e.x)/r.x,l=e.y+s*r.y;return t.y===l?0:t.y<l?-1:1}getIntersection(t){const e=this.bbox(),n=t.bbox(),r=p(e,n);if(null===r)return null;const i=this.leftSE.point,o=this.rightSE.point,s=t.leftSE.point,l=t.rightSE.point,h=c(e,s)&&0===this.comparePoint(s),u=c(n,i)&&0===t.comparePoint(i),f=c(e,l)&&0===this.comparePoint(l),g=c(n,o)&&0===t.comparePoint(o);if(u&&h)return g&&!f?o:!g&&f?l:null;if(u)return f&&i.x===l.x&&i.y===l.y?null:i;if(h)return g&&o.x===s.x&&o.y===s.y?null:s;if(g&&f)return null;if(g)return o;if(f)return l;const a=((t,e,n,r)=>{if(0===e.x)return T(n,r,t.x);if(0===r.x)return T(t,e,n.x);if(0===e.y)return G(n,r,t.y);if(0===r.y)return G(t,e,n.y);const i=O(e,r);if(0==i)return null;const o={x:n.x-t.x,y:n.y-t.y},s=O(o,e)/i,l=O(o,r)/i;return{x:(t.x+l*e.x+(n.x+s*r.x))/2,y:(t.y+l*e.y+(n.y+s*r.y))/2}})(i,this.vector(),s,t.vector());return null===a?null:c(r,a)?b.round(a.x,a.y):null}split(t){const e=[],n=void 0!==t.events,r=new q(t,!0),i=new q(t,!1),o=this.rightSE;this.replaceRightSE(i),e.push(i),e.push(r);const s=new F(r,o,this.rings.slice(),this.windings.slice());return q.comparePoints(s.leftSE.point,s.rightSE.point)>0&&s.swapEvents(),q.comparePoints(this.leftSE.point,this.rightSE.point)>0&&this.swapEvents(),n&&(r.checkForConsuming(),i.checkForConsuming()),e}swapEvents(){const t=this.rightSE;this.rightSE=this.leftSE,this.leftSE=t,this.leftSE.isLeft=!0,this.rightSE.isLeft=!1;for(let t=0,e=this.windings.length;t<e;t++)this.windings[t]*=-1}consume(t){let e=this,n=t;for(;e.consumedBy;)e=e.consumedBy;for(;n.consumedBy;)n=n.consumedBy;const r=F.compare(e,n);if(0!==r){if(r>0){const t=e;e=n,n=t}if(e.prev===n){const t=e;e=n,n=t}for(let t=0,r=n.rings.length;t<r;t++){const r=n.rings[t],i=n.windings[t],o=e.rings.indexOf(r);-1===o?(e.rings.push(r),e.windings.push(i)):e.windings[o]+=i}n.rings=null,n.windings=null,n.consumedBy=e,n.leftSE.consumedBy=e.leftSE,n.rightSE.consumedBy=e.rightSE}}prevInResult(){return void 0!==this._prevInResult||(this.prev?this.prev.isInResult()?this._prevInResult=this.prev:this._prevInResult=this.prev.prevInResult():this._prevInResult=null),this._prevInResult}beforeState(){if(void 0!==this._beforeState)return this._beforeState;if(this.prev){const t=this.prev.consumedBy||this.prev;this._beforeState=t.afterState()}else this._beforeState={rings:[],windings:[],multiPolys:[]};return this._beforeState}afterState(){if(void 0!==this._afterState)return this._afterState;const t=this.beforeState();this._afterState={rings:t.rings.slice(0),windings:t.windings.slice(0),multiPolys:[]};const e=this._afterState.rings,n=this._afterState.windings,r=this._afterState.multiPolys;for(let t=0,r=this.rings.length;t<r;t++){const r=this.rings[t],i=this.windings[t],o=e.indexOf(r);-1===o?(e.push(r),n.push(i)):n[o]+=i}const i=[],o=[];for(let t=0,r=e.length;t<r;t++){if(0===n[t])continue;const r=e[t],s=r.poly;if(-1===o.indexOf(s))if(r.isExterior)i.push(s);else{-1===o.indexOf(s)&&o.push(s);const t=i.indexOf(r.poly);-1!==t&&i.splice(t,1)}}for(let t=0,e=i.length;t<e;t++){const e=i[t].multiPoly;-1===r.indexOf(e)&&r.push(e)}return this._afterState}isInResult(){if(this.consumedBy)return!1;if(void 0!==this._isInResult)return this._isInResult;const t=this.beforeState().multiPolys,e=this.afterState().multiPolys;switch(H.type){case"union":{const n=0===t.length,r=0===e.length;this._isInResult=n!==r;break}case"intersection":{let n,r;t.length<e.length?(n=t.length,r=e.length):(n=e.length,r=t.length),this._isInResult=r===H.numMultiPolys&&n<r;break}case"xor":{const n=Math.abs(t.length-e.length);this._isInResult=n%2==1;break}case"difference":{const n=t=>1===t.length&&t[0].isSubject;this._isInResult=n(t)!==n(e);break}default:throw new Error(`Unrecognized operation type found ${H.type}`)}return this._isInResult}}class j{constructor(t,e,n){if(!Array.isArray(t)||0===t.length)throw new Error("Input geometry is not a valid Polygon or MultiPolygon");if(this.poly=e,this.isExterior=n,this.segments=[],"number"!=typeof t[0][0]||"number"!=typeof t[0][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");const r=b.round(t[0][0],t[0][1]);this.bbox={ll:{x:r.x,y:r.y},ur:{x:r.x,y:r.y}};let i=r;for(let e=1,n=t.length;e<n;e++){if("number"!=typeof t[e][0]||"number"!=typeof t[e][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");let n=b.round(t[e][0],t[e][1]);n.x===i.x&&n.y===i.y||(this.segments.push(F.fromRing(i,n,this)),n.x<this.bbox.ll.x&&(this.bbox.ll.x=n.x),n.y<this.bbox.ll.y&&(this.bbox.ll.y=n.y),n.x>this.bbox.ur.x&&(this.bbox.ur.x=n.x),n.y>this.bbox.ur.y&&(this.bbox.ur.y=n.y),i=n)}r.x===i.x&&r.y===i.y||this.segments.push(F.fromRing(i,r,this))}getSweepEvents(){const t=[];for(let e=0,n=this.segments.length;e<n;e++){const n=this.segments[e];t.push(n.leftSE),t.push(n.rightSE)}return t}}class U{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");this.exteriorRing=new j(t[0],this,!0),this.bbox={ll:{x:this.exteriorRing.bbox.ll.x,y:this.exteriorRing.bbox.ll.y},ur:{x:this.exteriorRing.bbox.ur.x,y:this.exteriorRing.bbox.ur.y}},this.interiorRings=[];for(let e=1,n=t.length;e<n;e++){const n=new j(t[e],this,!1);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.interiorRings.push(n)}this.multiPoly=e}getSweepEvents(){const t=this.exteriorRing.getSweepEvents();for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class Y{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");try{"number"==typeof t[0][0][0]&&(t=[t])}catch(t){}this.polys=[],this.bbox={ll:{x:Number.POSITIVE_INFINITY,y:Number.POSITIVE_INFINITY},ur:{x:Number.NEGATIVE_INFINITY,y:Number.NEGATIVE_INFINITY}};for(let e=0,n=t.length;e<n;e++){const n=new U(t[e],this);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.polys.push(n)}this.isSubject=e}getSweepEvents(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class V{static factory(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.isInResult()||r.ringOut)continue;let i=null,o=r.leftSE,s=r.rightSE;const l=[o],h=o.point,u=[];for(;i=o,o=s,l.push(o),o.point!==h;)for(;;){const t=o.getAvailableLinkedEvents();if(0===t.length){const t=l[0].point,e=l[l.length-1].point;throw new Error(`Unable to complete output ring starting at [${t.x}, ${t.y}]. Last matching segment found ends at [${e.x}, ${e.y}].`)}if(1===t.length){s=t[0].otherSE;break}let n=null;for(let t=0,e=u.length;t<e;t++)if(u[t].point===o.point){n=t;break}if(null!==n){const t=u.splice(n)[0],r=l.splice(t.index);r.unshift(r[0].otherSE),e.push(new V(r.reverse()));continue}u.push({index:l.length,point:o.point});const r=o.getLeftmostComparator(i);s=t.sort(r)[0].otherSE;break}e.push(new V(l))}return e}constructor(t){this.events=t;for(let e=0,n=t.length;e<n;e++)t[e].segment.ringOut=this;this.poly=null}getGeom(){let t=this.events[0].point;const e=[t];for(let n=1,r=this.events.length-1;n<r;n++){const r=this.events[n].point,i=this.events[n+1].point;0!==$(r,t,i)&&(e.push(r),t=r)}if(1===e.length)return null;const n=e[0],r=e[1];0===$(n,t,r)&&e.shift(),e.push(e[0]);const i=this.isExteriorRing()?1:-1,o=this.isExteriorRing()?0:e.length-1,s=this.isExteriorRing()?e.length:-1,l=[];for(let t=o;t!=s;t+=i)l.push([e[t].x,e[t].y]);return l}isExteriorRing(){if(void 0===this._isExteriorRing){const t=this.enclosingRing();this._isExteriorRing=!t||!t.isExteriorRing()}return this._isExteriorRing}enclosingRing(){return void 0===this._enclosingRing&&(this._enclosingRing=this._calcEnclosingRing()),this._enclosingRing}_calcEnclosingRing(){let t=this.events[0];for(let e=1,n=this.events.length;e<n;e++){const n=this.events[e];q.compare(t,n)>0&&(t=n)}let e=t.segment.prevInResult(),n=e?e.prevInResult():null;for(;;){if(!e)return null;if(!n)return e.ringOut;if(n.ringOut!==e.ringOut)return n.ringOut.enclosingRing()!==e.ringOut?e.ringOut:e.ringOut.enclosingRing();e=n.prevInResult(),n=e?e.prevInResult():null}}}class X{constructor(t){this.exteriorRing=t,t.poly=this,this.interiorRings=[]}addInterior(t){this.interiorRings.push(t),t.poly=this}getGeom(){const t=[this.exteriorRing.getGeom()];if(null===t[0])return null;for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getGeom();null!==n&&t.push(n)}return t}}class Q{constructor(t){this.rings=t,this.polys=this._composePolys(t)}getGeom(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getGeom();null!==n&&t.push(n)}return t}_composePolys(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.poly)if(r.isExteriorRing())e.push(new X(r));else{const t=r.enclosingRing();t.poly||e.push(new X(t)),t.poly.addInterior(r)}}return e}}class W{constructor(t){let e=arguments.length>1&&void 0!==arguments[1]?arguments[1]:F.compare;this.queue=t,this.tree=new l(e),this.segments=[]}process(t){const e=t.segment,n=[];if(t.consumedBy)return t.isLeft?this.queue.remove(t.otherSE):this.tree.remove(e),n;const r=t.isLeft?this.tree.add(e):this.tree.find(e);if(!r)throw new Error(`Unable to find segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] in SweepLine tree.`);let i,o,s=r,l=r;for(;void 0===i;)s=this.tree.prev(s),null===s?i=null:void 0===s.key.consumedBy&&(i=s.key);for(;void 0===o;)l=this.tree.next(l),null===l?o=null:void 0===l.key.consumedBy&&(o=l.key);if(t.isLeft){let r=null;if(i){const t=i.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(r=t),!i.isAnEndpoint(t))){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}let s=null;if(o){const t=o.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(s=t),!o.isAnEndpoint(t))){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}if(null!==r||null!==s){let t=null;if(null===r)t=s;else if(null===s)t=r;else{t=q.comparePoints(r,s)<=0?r:s}this.queue.remove(e.rightSE),n.push(e.rightSE);const i=e.split(t);for(let t=0,e=i.length;t<e;t++)n.push(i[t])}n.length>0?(this.tree.remove(e),n.push(t)):(this.segments.push(e),e.prev=i)}else{if(i&&o){const t=i.getIntersection(o);if(null!==t){if(!i.isAnEndpoint(t)){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}if(!o.isAnEndpoint(t)){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}}this.tree.remove(e)}return n}_splitSafely(t,e){this.tree.remove(t);const n=t.rightSE;this.queue.remove(n);const r=t.split(e);return r.push(n),void 0===t.consumedBy&&this.tree.add(t),r}}const Z="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_QUEUE_SIZE||1e6,D="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_SWEEPLINE_SEGMENTS||1e6;const H=new class{run(t,e,n){H.type=t,b.reset();const r=[new Y(e,!0)];for(let t=0,e=n.length;t<e;t++)r.push(new Y(n[t],!1));if(H.numMultiPolys=r.length,"difference"===H.type){const t=r[0];let e=1;for(;e<r.length;)null!==p(r[e].bbox,t.bbox)?e++:r.splice(e,1)}if("intersection"===H.type)for(let t=0,e=r.length;t<e;t++){const e=r[t];for(let n=t+1,i=r.length;n<i;n++)if(null===p(e.bbox,r[n].bbox))return[]}const i=new l(q.compare);for(let t=0,e=r.length;t<e;t++){const e=r[t].getSweepEvents();for(let t=0,n=e.length;t<n;t++)if(i.insert(e[t]),i.size>Z)throw new Error("Infinite loop when putting segment endpoints in a priority queue (queue size too big).")}const o=new W(i);let s=i.size,h=i.pop();for(;h;){const t=h.key;if(i.size===s){const e=t.segment;throw new Error(`Unable to pop() ${t.isLeft?"left":"right"} SweepEvent [${t.point.x}, ${t.point.y}] from segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] from queue.`)}if(i.size>Z)throw new Error("Infinite loop when passing sweep line over endpoints (queue size too big).");if(o.segments.length>D)throw new Error("Infinite loop when passing sweep line over endpoints (too many sweep line segments).");const e=o.process(t);for(let t=0,n=e.length;t<n;t++){const n=e[t];void 0===n.consumedBy&&i.insert(n)}s=i.size,h=i.pop()}b.reset();const u=V.factory(o.segments);return new Q(u).getGeom()}};var J={union:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("union",t,n)},intersection:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("intersection",t,n)},xor:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("xor",t,n)},difference:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("difference",t,n)}};return J}));
+
+
+</script>
+<script>
+!function(e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define([],e):("undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this).earcut=e()}(function(){return function r(x,i,u){function f(n,e){if(!i[n]){if(!x[n]){var t="function"==typeof require&&require;if(!e&&t)return t(n,!0);if(o)return o(n,!0);throw(e=new Error("Cannot find module '"+n+"'")).code="MODULE_NOT_FOUND",e}t=i[n]={exports:{}},x[n][0].call(t.exports,function(e){return f(x[n][1][e]||e)},t,t.exports,r,x,i,u)}return i[n].exports}for(var o="function"==typeof require&&require,e=0;e<u.length;e++)f(u[e]);return f}({1:[function(e,n,t){"use strict";function r(e,n,t){t=t||2;var r,x,i,u,f,o=n&&n.length,v=o?n[0]*t:e.length,p=s(e,0,v,t,!0),y=[];if(p&&p.next!==p.prev){if(o&&(p=function(e,n,t,r){var x,i,u,f,o=[];for(x=0,i=n.length;x<i;x++)f=n[x]*r,u=x<i-1?n[x+1]*r:e.length,(f=s(e,f,u,r,!1))===f.next&&(f.steiner=!0),o.push(function(e){var n=e,t=e;for(;(n.x<t.x||n.x===t.x&&n.y<t.y)&&(t=n),n=n.next,n!==e;);return t}(f));for(o.sort(c),x=0;x<o.length;x++)t=function(e,n){var t=function(e,n){var t,r=n,x=e.x,i=e.y,u=-1/0;do{if(i<=r.y&&i>=r.next.y&&r.next.y!==r.y){var f=r.x+(i-r.y)*(r.next.x-r.x)/(r.next.y-r.y);if(f<=x&&u<f&&(u=f,t=r.x<r.next.x?r:r.next,f===x))return t}}while(r=r.next,r!==n);if(!t)return null;var o,v=t,p=t.x,y=t.y,a=1/0;r=t;for(;x>=r.x&&r.x>=p&&x!==r.x&&D(i<y?x:u,i,p,y,i<y?u:x,i,r.x,r.y)&&(o=Math.abs(i-r.y)/(x-r.x),_(r,e)&&(o<a||o===a&&(r.x>t.x||r.x===t.x&&function(e,n){return E(e.prev,e,n.prev)<0&&E(n.next,e,e.next)<0}(t,r)))&&(t=r,a=o)),r=r.next,r!==v;);return t}(e,n);if(!t)return n;n=j(t,e);return q(n,n.next),q(t,t.next)}(o[x],t);return t}(e,n,p,t)),e.length>80*t){for(var a=r=e[0],l=x=e[1],h=t;h<v;h+=t)(i=e[h])<a&&(a=i),(u=e[h+1])<l&&(l=u),r<i&&(r=i),x<u&&(x=u);f=0!==(f=Math.max(r-a,x-l))?32767/f:0}O(p,y,t,a,l,f,0)}return y}function s(e,n,t,r,x){var i,u;if(x===0<d(e,n,t,r))for(i=n;i<t;i+=r)u=f(i,e[i],e[i+1],u);else for(i=t-r;n<=i;i-=r)u=f(i,e[i],e[i+1],u);return u&&N(u,u.next)&&(C(u),u=u.next),u}function q(e,n){if(!e)return e;n=n||e;var t,r=e;do{if(t=!1,r.steiner||!N(r,r.next)&&0!==E(r.prev,r,r.next))r=r.next;else{if(C(r),(r=n=r.prev)===r.next)break;t=!0}}while(t||r!==n);return n}function O(e,n,t,r,x,i,u){if(e){if(!u&&i){for(var f=e,o=r,v=x,p=i,y=f;0===y.z&&(y.z=k(y.x,y.y,o,v,p)),y.prevZ=y.prev,y.nextZ=y.next,(y=y.next)!==f;);y.prevZ.nextZ=null,y.prevZ=null;var a,l,h,s,c,d,Z,g,w=y,M=1;do{for(l=w,c=w=null,d=0;l;){for(d++,h=l,a=Z=0;a<M&&(Z++,h=h.nextZ);a++);for(g=M;0<Z||0<g&&h;)0!==Z&&(0===g||!h||l.z<=h.z)?(l=(s=l).nextZ,Z--):(h=(s=h).nextZ,g--),c?c.nextZ=s:w=s,s.prevZ=c,c=s;l=h}}while(c.nextZ=null,M*=2,1<d)}for(var b,m,z=e;e.prev!==e.next;)if(b=e.prev,m=e.next,i?function(e,n,t,r){var x=e.prev,i=e,u=e.next;if(0<=E(x,i,u))return;var f=x.x,o=i.x,v=u.x,p=x.y,y=i.y,a=u.y,l=f<o?f<v?f:v:o<v?o:v,h=p<y?p<a?p:a:y<a?y:a,s=o<f?v<f?f:v:v<o?o:v,c=y<p?a<p?p:a:a<y?y:a,d=k(l,h,n,t,r),Z=k(s,c,n,t,r),g=e.prevZ,w=e.nextZ;for(;g&&g.z>=d&&w&&w.z<=Z;){if(g.x>=l&&g.x<=s&&g.y>=h&&g.y<=c&&g!==x&&g!==u&&D(f,p,o,y,v,a,g.x,g.y)&&0<=E(g.prev,g,g.next))return;if(g=g.prevZ,w.x>=l&&w.x<=s&&w.y>=h&&w.y<=c&&w!==x&&w!==u&&D(f,p,o,y,v,a,w.x,w.y)&&0<=E(w.prev,w,w.next))return;w=w.nextZ}for(;g&&g.z>=d;){if(g.x>=l&&g.x<=s&&g.y>=h&&g.y<=c&&g!==x&&g!==u&&D(f,p,o,y,v,a,g.x,g.y)&&0<=E(g.prev,g,g.next))return;g=g.prevZ}for(;w&&w.z<=Z;){if(w.x>=l&&w.x<=s&&w.y>=h&&w.y<=c&&w!==x&&w!==u&&D(f,p,o,y,v,a,w.x,w.y)&&0<=E(w.prev,w,w.next))return;w=w.nextZ}return 1}(e,r,x,i):function(e){var n=e.prev,t=e,e=e.next;if(0<=E(n,t,e))return;var r=n.x,x=t.x,i=e.x,u=n.y,f=t.y,o=e.y,v=r<x?r<i?r:i:x<i?x:i,p=u<f?u<o?u:o:f<o?f:o,y=x<r?i<r?r:i:i<x?x:i,a=f<u?o<u?u:o:o<f?f:o,l=e.next;for(;l!==n;){if(l.x>=v&&l.x<=y&&l.y>=p&&l.y<=a&&D(r,u,x,f,i,o,l.x,l.y)&&0<=E(l.prev,l,l.next))return;l=l.next}return 1}(e))n.push(b.i/t|0),n.push(e.i/t|0),n.push(m.i/t|0),C(e),e=m.next,z=m.next;else if((e=m)===z){u?1===u?O(e=function(e,n,t){var r=e;do{var x=r.prev,i=r.next.next}while(!N(x,i)&&U(x,r,r.next,i)&&_(x,i)&&_(i,x)&&(n.push(x.i/t|0),n.push(r.i/t|0),n.push(i.i/t|0),C(r),C(r.next),r=e=i),r=r.next,r!==e);return q(r)}(q(e),n,t),n,t,r,x,i,2):2===u&&function(e,n,t,r,x,i){var u=e;do{for(var f,o=u.next.next;o!==u.prev;){if(u.i!==o.i&&function(e,n){return e.next.i!==n.i&&e.prev.i!==n.i&&!function(e,n){var t=e;do{if(t.i!==e.i&&t.next.i!==e.i&&t.i!==n.i&&t.next.i!==n.i&&U(t,t.next,e,n))return 1}while(t=t.next,t!==e);return}(e,n)&&(_(e,n)&&_(n,e)&&function(e,n){var t=e,r=!1,x=(e.x+n.x)/2,i=(e.y+n.y)/2;for(;t.y>i!=t.next.y>i&&t.next.y!==t.y&&x<(t.next.x-t.x)*(i-t.y)/(t.next.y-t.y)+t.x&&(r=!r),t=t.next,t!==e;);return r}(e,n)&&(E(e.prev,e,n.prev)||E(e,n.prev,n))||N(e,n)&&0<E(e.prev,e,e.next)&&0<E(n.prev,n,n.next))}(u,o))return f=j(u,o),u=q(u,u.next),f=q(f,f.next),O(u,n,t,r,x,i,0),O(f,n,t,r,x,i,0);o=o.next}}while(u=u.next,u!==e)}(e,n,t,r,x,i):O(q(e),n,t,r,x,i,1);break}}}function c(e,n){return e.x-n.x}function k(e,n,t,r,x){return(e=1431655765&((e=858993459&((e=252645135&((e=16711935&((e=(e-t)*x|0)|e<<8))|e<<4))|e<<2))|e<<1))|(n=1431655765&((n=858993459&((n=252645135&((n=16711935&((n=(n-r)*x|0)|n<<8))|n<<4))|n<<2))|n<<1))<<1}function D(e,n,t,r,x,i,u,f){return(e-u)*(i-f)<=(x-u)*(n-f)&&(t-u)*(n-f)<=(e-u)*(r-f)&&(x-u)*(r-f)<=(t-u)*(i-f)}function E(e,n,t){return(n.y-e.y)*(t.x-n.x)-(n.x-e.x)*(t.y-n.y)}function N(e,n){return e.x===n.x&&e.y===n.y}function U(e,n,t,r){var x=v(E(e,n,t)),i=v(E(e,n,r)),u=v(E(t,r,e)),f=v(E(t,r,n));return x!==i&&u!==f||(0===x&&o(e,t,n)||(0===i&&o(e,r,n)||(0===u&&o(t,e,r)||!(0!==f||!o(t,n,r)))))}function o(e,n,t){return n.x<=Math.max(e.x,t.x)&&n.x>=Math.min(e.x,t.x)&&n.y<=Math.max(e.y,t.y)&&n.y>=Math.min(e.y,t.y)}function v(e){return 0<e?1:e<0?-1:0}function _(e,n){return E(e.prev,e,e.next)<0?0<=E(e,n,e.next)&&0<=E(e,e.prev,n):E(e,n,e.prev)<0||E(e,e.next,n)<0}function j(e,n){var t=new u(e.i,e.x,e.y),r=new u(n.i,n.x,n.y),x=e.next,i=n.prev;return(e.next=n).prev=e,(t.next=x).prev=t,(r.next=t).prev=r,(i.next=r).prev=i,r}function f(e,n,t,r){e=new u(e,n,t);return r?(e.next=r.next,(e.prev=r).next.prev=e,r.next=e):(e.prev=e).next=e,e}function C(e){e.next.prev=e.prev,e.prev.next=e.next,e.prevZ&&(e.prevZ.nextZ=e.nextZ),e.nextZ&&(e.nextZ.prevZ=e.prevZ)}function u(e,n,t){this.i=e,this.x=n,this.y=t,this.prev=null,this.next=null,this.z=0,this.prevZ=null,this.nextZ=null,this.steiner=!1}function d(e,n,t,r){for(var x=0,i=n,u=t-r;i<t;i+=r)x+=(e[u]-e[i])*(e[i+1]+e[u+1]),u=i;return x}n.exports=r,(n.exports.default=r).deviation=function(e,n,t,r){var x=n&&n.length,i=x?n[0]*t:e.length,u=Math.abs(d(e,0,i,t));if(x)for(var f=0,o=n.length;f<o;f++){var v=n[f]*t,p=f<o-1?n[f+1]*t:e.length;u-=Math.abs(d(e,v,p,t))}for(var y=0,f=0;f<r.length;f+=3){var a=r[f]*t,l=r[f+1]*t,h=r[f+2]*t;y+=Math.abs((e[a]-e[h])*(e[1+l]-e[1+a])-(e[a]-e[l])*(e[1+h]-e[1+a]))}return 0===u&&0===y?0:Math.abs((y-u)/u)},r.flatten=function(e){for(var n=e[0][0].length,t={vertices:[],holes:[],dimensions:n},r=0,x=0;x<e.length;x++){for(var i=0;i<e[x].length;i++)for(var u=0;u<n;u++)t.vertices.push(e[x][i][u]);0<x&&(r+=e[x-1].length,t.holes.push(r))}return t}},{}]},{},[1])(1)});
+
+</script>
+<script>
+(() => {
+'use strict';
+const CIRCLE_SEGMENTS = 256;
+window.__stepToStl = stepToStl;
+
+/* ---------- STEP -> STL ---------- */
+function stepToStl(text) {
+  const warnings = new Set();
+  const body = (text.match(/\bDATA;([\s\S]*?)\bENDSEC;/) || [0, text])[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const ents = new Map();
+  const parseArgs = (s, i) => {
+    // s[i] === '('; returns [list, nextIndex]
+    const out = []; i++;
+    for (;;) {
+      while (/[\s,]/.test(s[i])) i++;
+      const c = s[i];
+      if (c === ')') return [out, i + 1];
+      if (c === '(') { const [v, j] = parseArgs(s, i); out.push(v); i = j; }
+      else if (c === "'") { let j = i + 1; while (j < s.length && !(s[j] === "'" && s[j + 1] !== "'")) j += s[j] === "'" ? 2 : 1; out.push(s.slice(i + 1, j)); i = j + 1; }
+      else if (c === '#') { const m = /^#(\d+)/.exec(s.slice(i, i + 16)); out.push({ r: +m[1] }); i += m[0].length; }
+      else if (c === '.') { const j = s.indexOf('.', i + 1); out.push(s.slice(i + 1, j)); i = j + 1; }
+      else if (c === '$' || c === '*') { out.push(null); i++; }
+      else {
+        const m = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(s.slice(i, i + 80));
+        if (m) { const [v, j] = parseArgs(s, i + m[0].length - 1); out.push(v); i = j; }
+        else { const m2 = /^[-+0-9.eE]+/.exec(s.slice(i, i + 40)); if (!m2) throw new Error('Unreadable STEP data'); out.push(parseFloat(m2[0])); i += m2[0].length; }
+      }
     }
-    const diameterMm=2*R;
-    const scale=diameterMm/(1.849*25.4);
-    const freeIn=diameterMm/25.4;
-    const compressIn=.899*scale;
-    const compressedIn=.950*scale;
-    estimate.innerHTML=`<strong>Free diameter:</strong> ${freeIn.toFixed(3)} in (${diameterMm.toFixed(1)} mm)<br><strong>Estimated total compression:</strong> ${compressIn.toFixed(3)} in (${(compressIn*25.4).toFixed(1)} mm)<br><strong>Estimated compression per side:</strong> ${(compressIn/2).toFixed(3)} in (${(compressIn*25.4/2).toFixed(1)} mm)<br><strong>Estimated compressed diameter:</strong> ${compressedIn.toFixed(3)} in (${(compressedIn*25.4).toFixed(1)} mm)`;
+  };
+  let cur = '', inQ = false;
+  const flush = s => {
+    const m = /^\s*#(\d+)\s*=\s*([\s\S]*)$/.exec(s); if (!m) return;
+    const rest = m[2].trim();
+    if (rest[0] === '(') return; // complex entities (contexts/units) are not geometry
+    const n = /^([A-Za-z_][A-Za-z0-9_]*)\s*\(/.exec(rest); if (!n) return;
+    ents.set(+m[1], { name: n[1].toUpperCase(), args: parseArgs(rest, n[0].length - 1)[0] });
+  };
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (ch === "'") inQ = !inQ;
+    if (ch === ';' && !inQ) { flush(cur); cur = ''; } else cur += ch;
   }
+  flush(cur);
 
-  function drawWheelSolid(canvas,R,hub,inner,boreWall,count,width,height,vAngleRadians,vPosition){
-    const box=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=box.width,h=box.height;canvas.width=Math.max(1,Math.round(w*dpr));canvas.height=Math.max(1,Math.round(h*dpr));
-    const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!(R>0&&inner>hub&&height>0))return;
-    const mesh=[],N=96,z0=-height/2,z1=height/2;
-    const quad=(a,b,c,d,color)=>{mesh.push({p:[a,b,c],color},{p:[a,c,d],color});};
-    const ring=(ro,ri,color)=>{for(let i=0;i<N;i++){const a=2*Math.PI*i/N,b=2*Math.PI*(i+1)/N;const o0=[ro*Math.cos(a),ro*Math.sin(a),z0],o1=[ro*Math.cos(b),ro*Math.sin(b),z0],i0=[ri*Math.cos(a),ri*Math.sin(a),z0],i1=[ri*Math.cos(b),ri*Math.sin(b),z0],O0=[o0[0],o0[1],z1],O1=[o1[0],o1[1],z1],I0=[i0[0],i0[1],z1],I1=[i1[0],i1[1],z1];quad(O0,O1,I1,I0,color);quad(o1,o0,i0,i1,'#263b35');quad(o0,O0,O1,o1,'#1b302a');quad(I0,i0,i1,I1,'#087f68');}};
-    ring(R,inner,'#314b43');ring(hub,Math.max(.01,hub-boreWall),'#314b43');
-    const bore=Math.max(.01,hub-boreWall);
-    for(let i=0;i<count;i++){const a=2*Math.PI*i/count,pitch=2*Math.PI/count,mid=a+pitch*.275,r0=hub*.82,r1=inner*1.02,half=width/2,apexR=r0+(r1-r0)*vPosition/100,apex=[apexR*Math.cos(mid),apexR*Math.sin(mid)],target=vAngleRadians,vPts=d=>[[r0*Math.cos(mid-d),r0*Math.sin(mid-d)],apex,[r1*Math.cos(mid+d),r1*Math.sin(mid+d)]],angleAt=d=>{const[p0,a0,p2]=vPts(d),u=[p0[0]-a0[0],p0[1]-a0[1]],v=[p2[0]-a0[0],p2[1]-a0[1]];return Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)))));};let lo=0,hi=Math.PI/2;for(let k=0;k<48;k++){const d=(lo+hi)/2;if(angleAt(d)>target)lo=d;else hi=d;}const[q0,,q2]=vPts((lo+hi)/2),center=[],strip=[];for(let j=0;j<=8;j++)center.push([0,1].map(k=>q0[k]+(apex[k]-q0[k])*j/8));for(let j=1;j<=8;j++)center.push([0,1].map(k=>apex[k]+(q2[k]-apex[k])*j/8));for(let j=0;j<=16;j++){const[x,y]=center[j],before=center[Math.max(0,j-1)],after=center[Math.min(16,j+1)],dx=after[0]-before[0],dy=after[1]-before[1],len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;strip.push([[x+nx*half,y+ny*half],[x-nx*half,y-ny*half]]);}for(let j=0;j<16;j++){const L=strip[j][0],Rr=strip[j][1],Ln=strip[j+1][0],Rn=strip[j+1][1],A=[L[0],L[1],z1],B=[Rr[0],Rr[1],z1],C=[Rn[0],Rn[1],z1],D=[Ln[0],Ln[1],z1],a0=[L[0],L[1],z0],b0=[Rr[0],Rr[1],z0],c0=[Rn[0],Rn[1],z0],d0=[Ln[0],Ln[1],z0];quad(A,D,C,B,'#0b8069');quad(a0,b0,c0,d0,'#087f68');quad(A,a0,d0,D,'#087f68');quad(B,C,c0,b0,'#087f68');}}
-    const project=p=>{let [x,y,z]=p,yy=y*Math.cos(viewX)-z*Math.sin(viewX),zz=y*Math.sin(viewX)+z*Math.cos(viewX),xx=x*Math.cos(viewY)+zz*Math.sin(viewY);zz=-x*Math.sin(viewY)+zz*Math.cos(viewY);const s=Math.min(w,h)*.39/R;return[w/2+xx*s,h/2-yy*s,zz];};
-    const faces=mesh.map(f=>({p:f.p.map(project),color:f.color})).sort((a,b)=>a.p.reduce((s,p)=>s+p[2],0)-b.p.reduce((s,p)=>s+p[2],0));
-    for(const f of faces){ctx.beginPath();ctx.moveTo(f.p[0][0],f.p[0][1]);ctx.lineTo(f.p[1][0],f.p[1][1]);ctx.lineTo(f.p[2][0],f.p[2][1]);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.strokeStyle='#182b26';ctx.lineWidth=.35;ctx.stroke();}
-  }
+  let scale = 1;
+  if (/CONVERSION_BASED_UNIT\s*\(\s*'INCH'/i.test(text)) scale = 25.4;
+  else if (/SI_UNIT\s*\(\s*\.CENTI\.\s*,\s*\.METRE\./i.test(text)) scale = 10;
+  else if (/SI_UNIT\s*\(\s*\$\s*,\s*\.METRE\./i.test(text)) scale = 1000;
 
-  const angleSlider=form.elements.spoke_angle,angleOutput=document.querySelector('#spoke-angle-value');
-  function syncSpokeAngle(){angleSlider.max='180';angleOutput.value=`${Number(angleSlider.value).toFixed(0)}°`;angleOutput.textContent=angleOutput.value;}
-  syncSpokeAngle();
-  angleSlider.addEventListener('input',()=>{syncSpokeAngle();drawPreview();});
-  const vPositionSlider=form.elements.spoke_v_position,vPositionOutput=document.querySelector('#spoke-v-position-value');
-  function syncVPosition(){vPositionOutput.value=`${vPositionSlider.value}%`;vPositionOutput.textContent=vPositionOutput.value;}
-  syncVPosition();
-  vPositionSlider.addEventListener('input',()=>{syncVPosition();drawPreview();});
-  form.addEventListener('input', drawPreview);
-  preview.addEventListener('pointerdown',e=>{dragAt=[e.clientX,e.clientY];preview.setPointerCapture(e.pointerId);});
-  preview.addEventListener('pointermove',e=>{if(!dragAt)return;viewY+=(e.clientX-dragAt[0])*.012;viewX=Math.max(-1.45,Math.min(1.45,viewX+(e.clientY-dragAt[1])*.012));dragAt=[e.clientX,e.clientY];drawPreview();});
-  preview.addEventListener('pointerup',()=>dragAt=null);preview.addEventListener('pointercancel',()=>dragAt=null);preview.addEventListener('dblclick',()=>{viewX=-.72;viewY=-.35;drawPreview();});
-  drawPreview();
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (location.protocol === 'file:') {
-      status.className='error';
-      status.textContent='Start the local generator first: double-click “Run Flex Wheel Frontend.bat” and use the browser page it opens. Do not open index.html directly.';
-      return;
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const E = id => { const e = ents.get(id && id.r); if (!e) throw new Error('Missing STEP entity #' + (id && id.r)); return e; };
+  const point = id => E(id).args[1];
+  const placement = id => {
+    const a = E(id).args, o = point(a[1]);
+    const z = a[2] ? unit(E(a[2]).args[1]) : [0, 0, 1];
+    let x = a[3] ? E(a[3]).args[1] : (Math.abs(z[0]) < .9 ? [1, 0, 0] : [0, 1, 0]);
+    const d = dot(x, z); x = unit([x[0] - d * z[0], x[1] - d * z[1], x[2] - d * z[2]]);
+    return { o, z, x, y: cross(z, x) };
+  };
+  const edgeCache = new Map();
+  const edgePts = id => {
+    if (edgeCache.has(id)) return edgeCache.get(id);
+    const e = E({ r: id }).args, p1 = point(E(e[1]).args[1]), p2 = point(E(e[2]).args[1]), c = E(e[3]);
+    let pts = [p1, p2];
+    if (c.name === 'CIRCLE') {
+      const pl = placement(c.args[1]), r = c.args[2], ccw = e[4] !== 'F';
+      const ang = p => Math.atan2(dot(sub(p, pl.o), pl.y), dot(sub(p, pl.o), pl.x));
+      const a1 = ang(p1), a2 = ang(p2), full = Math.hypot(...sub(p1, p2)) < 1e-9, TAU = 2 * Math.PI;
+      let d = ((a2 - a1) % TAU + TAU) % TAU;
+      if (!ccw) d = d - TAU;
+      if (full) d = ccw ? TAU : -TAU; else if (d === 0) d = ccw ? TAU : -TAU;
+      const n = Math.max(2, Math.ceil(Math.abs(d) / TAU * 256));
+      pts = [p1];
+      for (let i = 1; i < n; i++) { const a = a1 + d * i / n; pts.push([0, 1, 2].map(k => pl.o[k] + r * (Math.cos(a) * pl.x[k] + Math.sin(a) * pl.y[k]))); }
+      pts.push(p2);
+    } else if (c.name !== 'LINE') warnings.add(`Curved edges of type ${c.name} were approximated with straight lines.`);
+    edgeCache.set(id, pts); return pts;
+  };
+  const loopPts = bound => {
+    const b = E(bound).args, lp = E(b[1]).args[1], pts = [];
+    for (const oeRef of lp) {
+      const oe = E(oeRef).args; let seg = edgePts(oe[3].r).slice();
+      if (oe[4] === 'F') seg.reverse();
+      if (pts.length) seg = seg.slice(1);
+      pts.push(...seg);
     }
-    status.className=''; status.textContent='Building the STEP model…'; button.disabled=true;
-    const payload=Object.fromEntries(new FormData(form).entries());
-    for(const name of ['outer_radius','hub_radius','wheel_height','outer_wall_thickness','spoke_thickness','hub_hole_wall_thickness'])payload[name]=toMillimetres(name);
+    if (pts.length > 1 && Math.hypot(...sub(pts[0], pts[pts.length - 1])) < 1e-9) pts.pop();
+    if (b[2] === 'F') pts.reverse();
+    return pts.filter((p, i) => Math.hypot(...sub(p, pts[(i + 1) % pts.length])) > 1e-9);
+  };
+  const area2 = r => { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; };
+  const flipDelaunay = (uv, tris) => {
+    const tri = tris.map(t => (area2([uv[t[0]], uv[t[1]], uv[t[2]]]) < 0 ? [t[0], t[2], t[1]] : t.slice()));
+    const inCircle = (a, b, c, d) => {
+      const ax = a[0] - d[0], ay = a[1] - d[1], bx = b[0] - d[0], by = b[1] - d[1], cx = c[0] - d[0], cy = c[1] - d[1];
+      return (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) + (cx * cx + cy * cy) * (ax * by - bx * ay);
+    };
+    for (let pass = 0; pass < 300; pass++) {
+      const map = new Map();
+      tri.forEach((t, ti) => { for (let k = 0; k < 3; k++) { const p = t[k], q = t[(k + 1) % 3], key = p < q ? p + '_' + q : q + '_' + p; (map.get(key) || map.set(key, []).get(key)).push([ti, k]); } });
+      const touched = new Set(); let flips = 0;
+      for (const list of map.values()) {
+        if (list.length !== 2) continue;
+        const [[t1, k1], [t2, k2]] = list; if (touched.has(t1) || touched.has(t2)) continue;
+        const A = tri[t1], B = tri[t2], p = A[k1], q = A[(k1 + 1) % 3], r = A[(k1 + 2) % 3], s = B[(k2 + 2) % 3];
+        if (inCircle(uv[p], uv[q], uv[r], uv[s]) <= 1e-12) continue;
+        const n1 = [r, p, s], n2 = [r, s, q];
+        if (area2(n1.map(i => uv[i])) <= 1e-12 || area2(n2.map(i => uv[i])) <= 1e-12) continue;
+        tri[t1] = n1; tri[t2] = n2; touched.add(t1); touched.add(t2); flips++;
+      }
+      if (!flips) break;
+    }
+    return tri;
+  };
+
+  const out = []; let skipped = 0, faceCount = 0;
+  for (const [id, ent] of ents) {
+    if (ent.name !== 'ADVANCED_FACE' && ent.name !== 'FACE_SURFACE') continue;
+    faceCount++;
     try {
-      const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      if(!response.ok) { const info=await response.json(); throw new Error(info.error || 'Generation failed'); }
-      const blob=await response.blob(), url=URL.createObjectURL(blob), link=document.createElement('a');
-      link.href=url; link.download='flex_wheel.step'; link.click(); URL.revokeObjectURL(url);
-      status.textContent='STEP file generated and downloaded.';
-    } catch(error) {
-      status.className='error';
-      status.textContent = error instanceof TypeError
-        ? 'Cannot reach the local generator. Check that its command window is still open. If it closed, start it again with “Run Flex Wheel Frontend.bat”.'
-        : error.message;
-    }
-    finally { button.disabled=false; }
+      const [, bounds, surfRef, senseRaw] = ent.args, surf = E(surfRef), sense = senseRaw !== 'F';
+      const loops = bounds.map(loopPts).filter(l => l.length >= 3);
+      if (!loops.length) { skipped++; continue; }
+      const uv = [], rings = [];
+      let toNormal;
+      if (surf.name === 'PLANE') {
+        const pl = placement(surf.args[1]);
+        for (const l of loops) rings.push(l.map(p => { const d = sub(p, pl.o); return [dot(d, pl.x), dot(d, pl.y)]; }));
+        const n = sense ? pl.z : pl.z.map(v => -v); toNormal = () => n;
+      } else if (surf.name === 'CYLINDRICAL_SURFACE') {
+        const pl = placement(surf.args[1]), r = surf.args[2];
+        const mapped = loops.map(l => {
+          let prev = null; const a = l.map(p => { const d = sub(p, pl.o); let t = Math.atan2(dot(d, pl.y), dot(d, pl.x)); if (prev !== null) t = prev + ((t - prev + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; prev = t; return [t, dot(d, pl.z)]; });
+          return a;
+        });
+        for (const m of mapped) { let w = 0; for (let i = 0; i < m.length; i++) { const t = m[(i + 1) % m.length][0] - m[i][0]; if (Math.abs(t) > Math.PI) w += Math.sign(t); } if (w !== 0) throw new Error('open'); }
+        const uvOf = m => m.map(([t, h]) => [t * r, h]);
+        const big = mapped.map(uvOf).reduce((bi, m, i, arr) => Math.abs(area2(m)) > Math.abs(area2(arr[bi])) ? i : bi, 0);
+        const mean = m => m.reduce((s, p) => s + p[0], 0) / m.length;
+        const base = mean(mapped[big]);
+        mapped.forEach((m, i) => { if (i === big) return; const k = Math.round((base - mean(m)) / (2 * Math.PI)); m.forEach(p => p[0] += k * 2 * Math.PI); });
+        for (const m of mapped) rings.push(uvOf(m));
+        toNormal = p => { const d = sub(p, pl.o), x = dot(d, pl.x), y = dot(d, pl.y), len = Math.hypot(x, y) || 1, s = sense ? 1 : -1; return [0, 1, 2].map(k => s * (x * pl.x[k] + y * pl.y[k]) / len); };
+        rings.cyl = true;
+      } else { warnings.add(`Some ${surf.name} faces are not supported and were left out (only flat and cylindrical faces can be converted here).`); skipped++; continue; }
+
+      let order = rings.map((r, i) => i).sort((a, b) => Math.abs(area2(rings[b])) - Math.abs(area2(rings[a])));
+      const flat = [], holes = [];
+      const pts3 = [];
+      order.forEach((ri, k) => { if (k) holes.push(flat.length / 2); rings[ri].forEach((p, j) => { flat.push(p[0], p[1]); uv.push(p); pts3.push(loops[ri][j]); }); });
+      let tris = []; const idx = earcut(flat, holes);
+      for (let i = 0; i < idx.length; i += 3) tris.push([idx[i], idx[i + 1], idx[i + 2]]);
+      if (rings.cyl) tris = flipDelaunay(uv, tris);
+      for (const t of tris) {
+        const a = pts3[t[0]], b = pts3[t[1]], c = pts3[t[2]], nrm = cross(sub(b, a), sub(c, a));
+        if (Math.hypot(...nrm) < 1e-14) continue;
+        const want = toNormal([(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3]);
+        out.push(dot(nrm, want) < 0 ? [a, c, b] : [a, b, c]);
+      }
+    } catch (err) { skipped++; warnings.add('Some faces could not be read and were left out.'); }
+  }
+  if (!out.length) throw new Error('No convertible faces were found. This file may use unsupported surfaces (only flat and cylindrical faces are supported).');
+  const buf = new ArrayBuffer(84 + out.length * 50), dv = new DataView(buf);
+  new Uint8Array(buf).set(new TextEncoder().encode('Binary STL from CAD Generators'), 0);
+  dv.setUint32(80, out.length, true);
+  out.forEach((t, i) => {
+    const o = 84 + i * 50, n = unit(cross(sub(t[1], t[0]), sub(t[2], t[0])));
+    [n, ...t].forEach((v, j) => v.forEach((x, k) => dv.setFloat32(o + (j * 3 + k) * 4, (j ? x * scale : x), true)));
   });
+  return { buffer: buf, triangles: out.length, faces: faceCount, skipped, warnings: [...warnings], scale };
+}
+const downloadBlob = (data, type, filename) => {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
+/* ---------- shared geometry + STEP writer ---------- */
+const circlePts = (r, ccw = true, n = CIRCLE_SEGMENTS, phase = 0) => {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = phase + (ccw ? 1 : -1) * 2 * Math.PI * i / n;
+    pts.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+  return pts;
+};
+const area2 = ring => { let s = 0; for (let i = 0; i < ring.length; i++) { const [x1, y1] = ring[i], [x2, y2] = ring[(i + 1) % ring.length]; s += x1 * y2 - x2 * y1; } return s; };
+const cleanRing = (ring, wantCCW) => {
+  let pts = ring.map(p => [p[0], p[1]]);
+  if (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+  pts = pts.filter((p, i) => { const q = pts[(i + 1) % pts.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-9; });
+  if ((area2(pts) > 0) !== wantCCW) pts.reverse();
+  return pts;
+};
+
+function stepFile(polygons, height, name) {
+  const lines = []; let id = 0;
+  const add = s => { lines.push(`#${++id}=${s};`); return id; };
+  const num = x => { let s = Number(x).toFixed(7).replace(/0+$/, ''); if (s.endsWith('.')) s += '0'; return s === '-0.0' ? '0.0' : s; };
+  const pt = (x, y, z) => add(`CARTESIAN_POINT('',(${num(x)},${num(y)},${num(z)}))`);
+  const dir = (x, y, z) => add(`DIRECTION('',(${num(x)},${num(y)},${num(z)}))`);
+  const z0 = -height / 2, z1 = height / 2;
+  const vertex = (x, y, z) => add(`VERTEX_POINT('',#${pt(x, y, z)})`);
+  const edge = (va, a, vb, b) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], len = Math.hypot(...d);
+    const line = add(`LINE('',#${pt(...a)},#${add(`VECTOR('',#${dir(d[0] / len, d[1] / len, d[2] / len)},${num(len)})`)})`);
+    return add(`EDGE_CURVE('',#${va},#${vb},#${line},.T.)`);
+  };
+  const oe = (e, fwd) => add(`ORIENTED_EDGE('',*,*,#${e},${fwd ? '.T.' : '.F.'})`);
+  const plane = (o, n, r) => add(`PLANE('',#${add(`AXIS2_PLACEMENT_3D('',#${pt(...o)},#${dir(...n)},#${dir(...r)})`)})`);
+  const solids = [];
+  for (const poly of polygons) {
+    const rings = poly.map((r, i) => cleanRing(r, i === 0));
+    const faces = [], data = [];
+    for (const ring of rings) {
+      const n = ring.length;
+      const T = ring.map(p => vertex(p[0], p[1], z1)), B = ring.map(p => vertex(p[0], p[1], z0));
+      const Et = [], Eb = [], V = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, a = ring[i], b = ring[j];
+        Et.push(edge(T[i], [a[0], a[1], z1], T[j], [b[0], b[1], z1]));
+        Eb.push(edge(B[i], [a[0], a[1], z0], B[j], [b[0], b[1], z0]));
+        V.push(edge(B[i], [a[0], a[1], z0], T[i], [a[0], a[1], z1]));
+      }
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, a = ring[i], b = ring[j];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+        const loop = add(`EDGE_LOOP('',(#${oe(Eb[i], true)},#${oe(V[j], true)},#${oe(Et[i], false)},#${oe(V[i], false)}))`);
+        const bound = add(`FACE_OUTER_BOUND('',#${loop},.T.)`);
+        faces.push(add(`ADVANCED_FACE('',(#${bound}),#${plane([a[0], a[1], z0], [dy / len, -dx / len, 0], [dx / len, dy / len, 0])},.T.)`));
+      }
+      data.push({ n, Et, Eb });
+    }
+    const loops = (top, ring) => {
+      const seq = [];
+      if (top) for (let i = 0; i < ring.n; i++) seq.push(oe(ring.Et[i], true));
+      else for (let i = ring.n - 1; i >= 0; i--) seq.push(oe(ring.Eb[i], false));
+      return add(`EDGE_LOOP('',(${seq.map(s => '#' + s).join(',')}))`);
+    };
+    for (const top of [true, false]) {
+      const bounds = data.map((r, i) => add(`${i === 0 ? 'FACE_OUTER_BOUND' : 'FACE_BOUND'}('',#${loops(top, r)},.T.)`));
+      faces.push(add(`ADVANCED_FACE('',(${bounds.map(b => '#' + b).join(',')}),#${plane([0, 0, top ? z1 : z0], [0, 0, top ? 1 : -1], [1, 0, 0])},.T.)`));
+    }
+    const shell = add(`CLOSED_SHELL('',(${faces.map(f => '#' + f).join(',')}))`);
+    solids.push(add(`MANIFOLD_SOLID_BREP('${name}',#${shell})`));
+  }
+  const origin = add(`AXIS2_PLACEMENT_3D('',#${pt(0, 0, 0)},#${dir(0, 0, 1)},#${dir(1, 0, 0)})`);
+  const lu = add(`(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))`);
+  const au = add(`(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))`);
+  const su = add(`(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())`);
+  const unc = add(`UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-05),#${lu},'distance_accuracy_value','confusion accuracy')`);
+  const ctx = add(`(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#${unc})) GLOBAL_UNIT_ASSIGNED_CONTEXT((#${lu},#${au},#${su})) REPRESENTATION_CONTEXT('Context3D','3D Context with UNIT and UNCERTAINTY'))`);
+  const rep = add(`ADVANCED_BREP_SHAPE_REPRESENTATION('${name}',(#${origin},${solids.map(s => '#' + s).join(',')}),#${ctx})`);
+  const ac = add(`APPLICATION_CONTEXT('core data for automotive mechanical design processes')`);
+  add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,#${ac})`);
+  const pdc = add(`PRODUCT_DEFINITION_CONTEXT('part definition',#${ac},'design')`);
+  const pc = add(`PRODUCT_CONTEXT('',#${ac},'mechanical')`);
+  const prod = add(`PRODUCT('${name}','${name}','',(#${pc}))`);
+  const pdf = add(`PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIC_SOURCE('','',#${prod},.NOT_KNOWN.)`);
+  const pd = add(`PRODUCT_DEFINITION('design','',#${pdf},#${pdc})`);
+  const pds = add(`PRODUCT_DEFINITION_SHAPE('','',#${pd})`);
+  add(`SHAPE_DEFINITION_REPRESENTATION(#${pds},#${rep})`);
+  return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('${name}'),'2;1');\nFILE_NAME('${name}.step','${new Date().toISOString().slice(0, 19)}',(''),(''),'CAD Generators','CAD Generators','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n${lines.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
+}
+
+function extrudedRegionToStl(polygons, height) {
+  const triangles = [], z0 = -height / 2, z1 = height / 2;
+  const cross = (a, b, c) => [(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]), (b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]), (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])];
+  for (const polygon of polygons) {
+    const rings = polygon.map((ring, ri) => {
+      let pts = ring.map(p => [p[0], p[1]]), signedArea = 0;
+      for (let i=0;i<pts.length;i++) { const a=pts[i], b=pts[(i+1)%pts.length]; signedArea += a[0]*b[1]-b[0]*a[1]; }
+      if ((signedArea > 0) !== (ri === 0)) pts.reverse();
+      return pts;
+    });
+    const flat = [], holes = [];
+    rings.forEach((ring, ri) => { if (ri) holes.push(flat.length / 2); ring.forEach(p => flat.push(p[0], p[1])); });
+    const verts = earcut(flat, holes, 2).reduce((a, index, i, all) => { if (i % 3 === 0) a.push([all[i],all[i+1],all[i+2]]); return a; }, []);
+    for (const tri of verts) {
+      let top = tri.map(i => [flat[2*i], flat[2*i+1], z1]);
+      if (cross(...top)[2] < 0) top.reverse();
+      triangles.push(top, [top[0].slice(0,2).concat(z0), top[2].slice(0,2).concat(z0), top[1].slice(0,2).concat(z0)]);
+    }
+    for (const ring of rings) for (let i=0;i<ring.length;i++) {
+      const a=ring[i], b=ring[(i+1)%ring.length], ab=[a[0],a[1],z0], bb=[b[0],b[1],z0], bt=[b[0],b[1],z1], at=[a[0],a[1],z1];
+      triangles.push([ab,bb,bt],[ab,bt,at]);
+    }
+  }
+  const buffer = new ArrayBuffer(84 + triangles.length * 50), dv = new DataView(buffer);
+  new Uint8Array(buffer).set(new TextEncoder().encode('Watertight extruded region STL'), 0);
+  dv.setUint32(80, triangles.length, true);
+  triangles.forEach((tri, i) => {
+    const n = cross(...tri), length = Math.hypot(...n) || 1, offset = 84 + i * 50;
+    [...n.map(v => v/length), ...tri.flat()].forEach((v, j) => dv.setFloat32(offset + j * 4, v, true));
+    dv.setUint16(offset + 48, 0, true);
+  });
+  return { buffer, triangles: triangles.length };
+}
+
+function download(text, filename) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/step' }));
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* ---------- shared 3D preview plumbing ---------- */
+function setupView(root, redraw) {
+  const view = { x: -0.7, y: -0.35 };
+  const box = root.querySelector('.preview'); let drag = null;
+  box.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => { if (!drag) return; view.y += (e.clientX - drag[0]) * .012; view.x = Math.max(-1.45, Math.min(1.45, view.x + (e.clientY - drag[1]) * .012)); drag = [e.clientX, e.clientY]; redraw(); });
+  box.addEventListener('pointerup', () => drag = null); box.addEventListener('pointercancel', () => drag = null);
+  box.addEventListener('dblclick', () => { view.x = -0.7; view.y = -0.35; redraw(); });
+  return view;
+}
+function paint(canvas, mesh, R, view) {
+  const rect = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, w = Math.max(1, rect.width), h = Math.max(1, rect.height);
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const sc = Math.min(w, h) * .39 / R;
+  const project = ([x, y, z]) => {
+    const yy = y * Math.cos(view.x) - z * Math.sin(view.x); let zz = y * Math.sin(view.x) + z * Math.cos(view.x);
+    const xx = x * Math.cos(view.y) + zz * Math.sin(view.y); zz = -x * Math.sin(view.y) + zz * Math.cos(view.y);
+    return [w / 2 + xx * sc, h / 2 - yy * sc, zz];
+  };
+  const faces = mesh.map(f => ({ p: f.p.map(project), color: f.color })).sort((a, b) => a.p.reduce((s, p) => s + p[2], 0) - b.p.reduce((s, p) => s + p[2], 0));
+  for (const f of faces) {
+    ctx.beginPath(); ctx.moveTo(f.p[0][0], f.p[0][1]); for (let i = 1; i < f.p.length; i++) ctx.lineTo(f.p[i][0], f.p[i][1]); ctx.closePath();
+    ctx.fillStyle = f.color; ctx.fill(); ctx.strokeStyle = '#182b26'; ctx.lineWidth = .35; ctx.stroke();
+  }
+}
+const quad = (mesh, a, b, c, d, color) => mesh.push({ p: [a, b, c], color }, { p: [a, c, d], color });
+
+/* ---------- RADIUS / DIAMETER TOGGLE ---------- */
+const Measure = {
+  mode: 'diameter', subs: [], onChange(fn) { this.subs.push(fn); },
+  set(m) {
+    if (m === this.mode) return; const old = this.mode; this.mode = m; this.sync(); this.subs.forEach(f => f(old, m));
+  },
+  sync() {
+    document.querySelectorAll('.mtype').forEach(e => e.textContent = this.mode);
+    document.querySelectorAll('#measure-bar button').forEach(b => b.classList.toggle('active', b.dataset.m === this.mode));
+  }
+};
+document.querySelectorAll('#measure-bar button').forEach(b => b.addEventListener('click', () => Measure.set(b.dataset.m)));
+Measure.sync();
+
+function installUnitControls(form, names) {
+  for (const name of names) {
+    const input = form.elements[name];
+    if (!input || input.dataset.unitReady) continue;
+    input.dataset.unitReady = 'true';
+    const wrap = document.createElement('span'); wrap.className = 'dimension-entry';
+    const select = document.createElement('select'); select.className = 'dimension-unit'; select.setAttribute('aria-label', `${name.replaceAll('_', ' ')} unit`);
+    select.innerHTML = '<option value="mm">mm</option><option value="in">in</option>';
+    input.before(wrap); wrap.append(input, select);
+    const updateMin = () => { input.min = select.value === 'in' ? '0.0004' : '0.01'; };
+    select.addEventListener('change', () => {
+      const value = Number(input.value);
+      if (Number.isFinite(value)) input.value = (value * (select.value === 'in' ? 1 / 25.4 : 25.4)).toFixed(6).replace(/\.?0+$/, '');
+      updateMin(); input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    updateMin();
+  }
+}
+function toMillimetres(form, name, value = form.elements[name].value) {
+  const unit = form.elements[name].closest('.dimension-entry')?.querySelector('.dimension-unit')?.value || 'mm';
+  return Number(value) * (unit === 'in' ? 25.4 : 1);
+}
+function fromMillimetres(input, value) {
+  const unit = input.closest('.dimension-entry')?.querySelector('.dimension-unit')?.value || 'mm';
+  input.value = (value / (unit === 'in' ? 25.4 : 1)).toFixed(6).replace(/\.?0+$/, '');
+}
+installUnitControls(document.querySelector('#tool-wheel .form'), ['outer_radius','hub_radius','wheel_height','outer_wall_thickness','spoke_thickness','hub_hole_wall_thickness']);
+installUnitControls(document.querySelector('#tool-insert .form'), ['outer_size','height','bore_size']);
+
+/* ---------- FLEX WHEEL ---------- */
+(() => {
+  const root = document.getElementById('tool-wheel');
+  const form = root.querySelector('.form'), canvas = root.querySelector('.canvas');
+  const status = root.querySelector('.status'), button = root.querySelector('.generate'), estimate = root.querySelector('.estimate');
+  const view = setupView(root, () => draw());
+
+  function spokeOutline(hubR, rimInnerR, rimOuterR, width, startAngle, pitch, vAngle, vPosition) {
+    const hubOverlap = Math.max(width, (rimInnerR - hubR) * 0.05);
+    const rimOverlap = Math.min(Math.max(width * 0.15, 0.15), (rimOuterR - rimInnerR) * 0.2);
+    const sR = hubR - hubOverlap, eR = rimInnerR + rimOverlap, midA = startAngle + pitch * .275;
+    const apexR = hubR + (rimInnerR - hubR) * vPosition / 100, apex = [apexR * Math.cos(midA), apexR * Math.sin(midA)], target = vAngle * Math.PI / 180;
+    const points = d => [[sR * Math.cos(midA - d), sR * Math.sin(midA - d)], apex, [eR * Math.cos(midA + d), eR * Math.sin(midA + d)]];
+    const angleAt = d => { const [p0, a, p2] = points(d), u = [p0[0] - a[0], p0[1] - a[1]], v = [p2[0] - a[0], p2[1] - a[1]]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))))); };
+    let lo = 0, hi = Math.PI / 2;
+    for (let k = 0; k < 48; k++) { const d = (lo + hi) / 2; if (angleAt(d) > target) lo = d; else hi = d; }
+    const [p0, apexPoint, p2] = points((lo + hi) / 2);
+    const unit = v => { const len = Math.hypot(...v); if (!len) throw new Error('Could not create spoke outline'); return v.map(x => x / len); };
+    const d1 = unit([apexPoint[0] - p0[0], apexPoint[1] - p0[1]]), d2 = unit([p2[0] - apexPoint[0], p2[1] - apexPoint[1]]);
+    const n1 = [-d1[1], d1[0]], n2 = [-d2[1], d2[0]], miter = unit([n1[0] + n2[0], n1[1] + n2[1]]), half = width / 2;
+    const scale = half / (miter[0] * n1[0] + miter[1] * n1[1]), mx = miter[0] * scale, my = miter[1] * scale;
+    return [[p0[0] + n1[0] * half, p0[1] + n1[1] * half], [apexPoint[0] + mx, apexPoint[1] + my], [p2[0] + n2[0] * half, p2[1] + n2[1] * half], [p2[0] - n2[0] * half, p2[1] - n2[1] * half], [apexPoint[0] - mx, apexPoint[1] - my], [p0[0] - n1[0] * half, p0[1] - n1[1] * half]];
+  }
+
+  function readParams() {
+    const v = Object.fromEntries(new FormData(form).entries());
+    const k = Measure.mode === 'diameter' ? .5 : 1;
+    return { outer: toMillimetres(form, 'outer_radius') * k, hub: toMillimetres(form, 'hub_radius') * k, count: +v.spoke_count, height: toMillimetres(form, 'wheel_height'), wall: toMillimetres(form, 'outer_wall_thickness'), spoke: toMillimetres(form, 'spoke_thickness'), boreWall: toMillimetres(form, 'hub_hole_wall_thickness'), vAngle: +v.spoke_angle, vPosition: +v.spoke_v_position };
+  }
+  function validate(p) {
+    for (const [k, label] of [['outer', 'outer radius'], ['hub', 'hub radius'], ['height', 'wheel height'], ['wall', 'outer wall thickness'], ['spoke', 'spoke thickness'], ['boreWall', 'hub hole wall thickness']])
+      if (!Number.isFinite(p[k]) || p[k] <= 0) throw new Error(`${label} must be a positive number`);
+    if (!Number.isInteger(p.count) || p.count < 3) throw new Error('spoke count must be an integer of at least 3');
+    if (p.outer - p.wall <= p.hub) throw new Error('outer radius minus outer wall thickness must exceed hub radius');
+    if (p.hub - p.boreWall <= 0) throw new Error('hub-hole wall thickness must be less than hub radius');
+  }
+  function buildRegion(p) {
+    validate(p);
+    const inner = p.outer - p.wall, bore = p.hub - p.boreWall, pitch = 2 * Math.PI / p.count;
+    const parts = [[circlePts(p.outer), circlePts(inner, false)], [circlePts(p.hub)]];
+    for (let i = 0; i < p.count; i++) parts.push([spokeOutline(p.hub, inner, p.outer, p.spoke, i * pitch, pitch, p.vAngle, p.vPosition)]);
+    const fused = polygonClipping.union(...parts);
+    const result = polygonClipping.difference(fused, [circlePts(bore)]);
+    if (result.length !== 1) throw new Error(`Wheel did not fuse into one connected solid (${result.length} solids).`);
+    return result.map(poly => poly.map(r => r.slice(0, -1)));
+  }
+
+  function draw() {
+    const p = readParams(), inner = p.outer - p.wall;
+    const ok = p.outer > 0 && p.hub > 0 && inner > p.hub && p.height > 0;
+    if (!ok) {
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+      estimate.textContent = 'The rim inner radius must be larger than the hub radius.'; return;
+    }
+    const mesh = [], N = 96, z0 = -p.height / 2, z1 = p.height / 2, bore = Math.max(.01, p.hub - p.boreWall);
+    const ring = (ro, ri, color) => { for (let i = 0; i < N; i++) {
+      const a = 2 * Math.PI * i / N, b = 2 * Math.PI * (i + 1) / N, c = Math.cos, s = Math.sin;
+      const o0 = [ro * c(a), ro * s(a), z0], o1 = [ro * c(b), ro * s(b), z0], i0 = [ri * c(a), ri * s(a), z0], i1 = [ri * c(b), ri * s(b), z0];
+      const O0 = [o0[0], o0[1], z1], O1 = [o1[0], o1[1], z1], I0 = [i0[0], i0[1], z1], I1 = [i1[0], i1[1], z1];
+      quad(mesh, O0, O1, I1, I0, color); quad(mesh, o1, o0, i0, i1, '#263b35'); quad(mesh, o0, O0, O1, o1, '#1b302a'); quad(mesh, I0, i0, i1, I1, '#087f68'); } };
+    ring(p.outer, inner, '#314b43'); ring(p.hub, bore, '#314b43');
+    const count = Math.max(0, Math.min(100, Math.floor(p.count) || 0));
+    for (let i = 0; i < count; i++) {
+      const a = 2 * Math.PI * i / count, pitch = 2 * Math.PI / count, midA = a + pitch * .275, r0 = p.hub * .82, r1 = inner * 1.02, half = p.spoke / 2;
+      const apexR = r0 + (r1 - r0) * p.vPosition / 100, apex = [apexR * Math.cos(midA), apexR * Math.sin(midA)], target = p.vAngle * Math.PI / 180;
+      const points = d => [[r0 * Math.cos(midA - d), r0 * Math.sin(midA - d)], apex, [r1 * Math.cos(midA + d), r1 * Math.sin(midA + d)]];
+      const angleAt = d => { const [p0, a0, p2] = points(d), u = [p0[0] - a0[0], p0[1] - a0[1]], v = [p2[0] - a0[0], p2[1] - a0[1]]; return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v))))); };
+      let lo = 0, hi = Math.PI / 2;
+      for (let k = 0; k < 48; k++) { const d = (lo + hi) / 2; if (angleAt(d) > target) lo = d; else hi = d; }
+      const [q0, , q2] = points((lo + hi) / 2), strip = [], center = [];
+      for (let j = 0; j <= 8; j++) center.push([0, 1].map(k => q0[k] + (apex[k] - q0[k]) * j / 8));
+      for (let j = 1; j <= 8; j++) center.push([0, 1].map(k => apex[k] + (q2[k] - apex[k]) * j / 8));
+      for (let j = 0; j <= 16; j++) {
+        const [x, y] = center[j], before = center[Math.max(0, j - 1)], after = center[Math.min(16, j + 1)], dx = after[0] - before[0], dy = after[1] - before[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+        strip.push([[x + nx * half, y + ny * half], [x - nx * half, y - ny * half]]);
+      }
+      for (let j = 0; j < 16; j++) {
+        const L = strip[j][0], R = strip[j][1], Ln = strip[j + 1][0], Rn = strip[j + 1][1];
+        const A = [L[0], L[1], z1], B = [R[0], R[1], z1], C = [Rn[0], Rn[1], z1], D = [Ln[0], Ln[1], z1];
+        const a0 = [L[0], L[1], z0], b0 = [R[0], R[1], z0], c0 = [Rn[0], Rn[1], z0], d0 = [Ln[0], Ln[1], z0];
+        quad(mesh, A, D, C, B, '#0b8069'); quad(mesh, a0, b0, c0, d0, '#087f68'); quad(mesh, A, a0, d0, D, '#087f68'); quad(mesh, B, C, c0, b0, '#087f68');
+      }
+    }
+    paint(canvas, mesh, p.outer, view);
+    const dmm = 2 * p.outer, scale = dmm / (1.849 * 25.4), free = dmm / 25.4, comp = .899 * scale, compd = .950 * scale;
+    estimate.innerHTML = `<strong>Free diameter:</strong> ${free.toFixed(3)} in (${dmm.toFixed(1)} mm)<br><strong>Estimated total compression:</strong> ${comp.toFixed(3)} in (${(comp * 25.4).toFixed(1)} mm)<br><strong>Per side:</strong> ${(comp / 2).toFixed(3)} in (${(comp * 25.4 / 2).toFixed(1)} mm)<br><strong>Estimated compressed diameter:</strong> ${compd.toFixed(3)} in (${(compd * 25.4).toFixed(1)} mm)`;
+  }
+
+  const angleSlider = form.elements.spoke_angle, angleOutput = root.querySelector('#spoke-angle-value');
+  function syncSpokeAngle() {
+    angleSlider.max = '180';
+    angleOutput.value = `${(+angleSlider.value).toFixed(0)}°`;
+    angleOutput.textContent = angleOutput.value;
+  }
+  syncSpokeAngle();
+  angleSlider.addEventListener('input', () => { syncSpokeAngle(); draw(); });
+  const vPositionSlider = form.elements.spoke_v_position, vPositionOutput = root.querySelector('#spoke-v-position-value');
+  function syncVPosition() { vPositionOutput.value = `${vPositionSlider.value}%`; vPositionOutput.textContent = vPositionOutput.value; }
+  syncVPosition();
+  vPositionSlider.addEventListener('input', () => { syncVPosition(); draw(); });
+  Measure.onChange((old, now) => {
+    const f = now === 'radius' ? .5 : 2;
+    for (const n of ['outer_radius', 'hub_radius']) form.elements[n].value = parseFloat((form.elements[n].value * f).toFixed(6));
+    draw();
+  });
+  form.addEventListener('input', draw);
+  form.addEventListener('submit', e => {
+    e.preventDefault(); status.className = 'status'; status.textContent = 'Building the STEP model…'; button.disabled = true;
+    setTimeout(() => {
+      try {
+        const p = readParams(), region = buildRegion(p);
+        download(stepFile(region, p.height, 'flex_wheel'), 'flex_wheel.step');
+        status.textContent = 'STEP file generated and downloaded.';
+      } catch (err) { status.className = 'status error'; status.textContent = err.message; }
+      finally { button.disabled = false; }
+    }, 20);
+  });
+  root.draw = draw; root.buildRegion = buildRegion; root.readParams = readParams;
+  root.querySelector('.generate-stl').addEventListener('click', () => {
+    status.className = 'status'; status.textContent = 'Building the STL…';
+    setTimeout(() => { try { const p = readParams(); const r = extrudedRegionToStl(buildRegion(p), p.height); downloadBlob(r.buffer, 'model/stl', 'flex_wheel.stl'); status.textContent = 'Watertight STL generated and downloaded.'; } catch (err) { status.className = 'status error'; status.textContent = err.message; } }, 20);
+  });
+  window.__wheel = { buildRegion, stepFile };
+  root.redraw = draw;
+})();
+
+/* ---------- SHAFT INSERT ---------- */
+(() => {
+  const root = document.getElementById('tool-insert');
+  const $ = s => root.querySelector(s);
+  const form = $('.form'), canvas = $('.canvas'), polygonOptions = $('.polygon-options'), shape = $('.bore-shape'), preset = $('.spacer-preset');
+  const status = $('.status'), button = $('.generate'), measures = $('.measure'), formula = $('.formula');
+  const mm = x => `${x.toFixed(3)} mm`, E = form.elements;
+  const view = setupView(root, () => draw());
+
+  const setBore = d => { fromMillimetres(E.bore_size, Measure.mode === 'diameter' ? d : d / 2); };
+  Measure.onChange((old, now) => {
+    const f = now === 'radius' ? .5 : 2;
+    E.outer_size_mode.value = E.bore_size_mode.value = now;
+    for (const n of ['outer_size', 'bore_size']) E[n].value = parseFloat((E[n].value * f).toFixed(6));
+    draw();
+  });
+  shape.addEventListener('change', () => {
+    if (shape.value === 'polygon-custom') { shape.value = 'polygon'; preset.value = 'custom'; }
+    else if (shape.value === 'circle') { preset.value = 'screw'; setBore(5); }
+    else { preset.value = 'hex-slide'; setBore(7.1); E.polygon_edges.value = '6'; E.polygon_fit.value = 'circumscribed'; }
+    draw();
+  });
+  preset.addEventListener('change', () => {
+    const p = preset.value; if (p === 'custom') return;
+    if (p === 'screw') { shape.value = 'circle'; setBore(5); }
+    else { shape.value = 'polygon'; E.polygon_edges.value = '6'; E.polygon_fit.value = 'circumscribed'; setBore(p === 'hex-press' ? 7 : p === 'hex-slide' ? 7.1 : 7.2); }
+    draw();
+  });
+
+  function dimensions() {
+    const v = Object.fromEntries(new FormData(form).entries());
+    const sizeR = (val, mode, label) => { val = Number(val); if (!Number.isFinite(val) || val <= 0) throw new Error(`${label} must be a positive number`); return mode === 'radius' ? val : val / 2; };
+    const outerR = sizeR(toMillimetres(form, 'outer_size'), v.outer_size_mode, 'Outer size'), ref = sizeR(toMillimetres(form, 'bore_size'), v.bore_size_mode, 'Shaft cutout size');
+    const height = toMillimetres(form, 'height'); if (!Number.isFinite(height) || height <= 0) throw new Error('Insert height must be a positive number');
+    const poly = v.bore_shape === 'polygon', circ = v.polygon_fit === 'circumscribed', edges = Math.floor(Number(v.polygon_edges));
+    if (poly && !(edges >= 3)) throw new Error('A polygon needs at least 3 edges');
+    const cos = poly ? Math.cos(Math.PI / edges) : 1;
+    const cornerR = poly && circ ? ref / cos : ref;
+    const flats = poly ? (circ ? 2 * ref : 2 * ref * cos) : 2 * ref;
+    return { v, outerR, ref, height, poly, circ, edges, cornerR, flats, wall: outerR - cornerR };
+  }
+
+  function draw() {
+    polygonOptions.hidden = shape.value !== 'polygon';
+    let d;
+    try { d = dimensions(); } catch (err) { return; }
+    const { v, outerR, ref, height, poly, circ, cornerR, flats, wall } = d, n = Math.max(3, Math.min(64, d.edges || 6));
+    $('.fit-title').textContent = circ ? 'Circumscribed:' : 'Inscribed:';
+    $('.fit-description').textContent = circ ? 'the polygon’s flats touch the reference circle.' : 'the polygon’s corners touch the reference circle.';
+    const iR = 22, iA = Math.PI / 2 + Math.PI / 6, iC = circ ? iR / Math.cos(Math.PI / 6) : iR;
+    $('.fit-polygon').setAttribute('points', Array.from({ length: 6 }, (_, i) => `${38 + iC * Math.cos(iA + i * Math.PI / 3)},${29 - iC * Math.sin(iA + i * Math.PI / 3)}`).join(' '));
+    $('.fit-help').hidden = !poly;
+
+    const mesh = [], steps = 96, apothem = circ ? ref : ref * Math.cos(Math.PI / n), z1 = height / 2, z0 = -height / 2;
+    const innerAt = a => { if (!poly) return ref; const step = 2 * Math.PI / n, normal = Math.PI / 2 + Math.round((a - Math.PI / 2) / step) * step; return apothem / Math.max(.05, Math.cos(a - normal)); };
+    const o = [], ob = [], it = [], ib = [];
+    for (let i = 0; i < steps; i++) { const a = 2 * Math.PI * i / steps, q = innerAt(a), c = Math.cos(a), s = Math.sin(a);
+      o.push([outerR * c, outerR * s, z1]); ob.push([outerR * c, outerR * s, z0]); it.push([q * c, q * s, z1]); ib.push([q * c, q * s, z0]); }
+    for (let i = 0; i < steps; i++) { const j = (i + 1) % steps;
+      quad(mesh, o[i], o[j], it[j], it[i], '#314b43'); quad(mesh, ob[j], ob[i], ib[i], ib[j], '#263b35'); quad(mesh, o[i], ob[i], ob[j], o[j], '#1b302a'); quad(mesh, it[i], ib[i], ib[j], it[j], '#087f68'); }
+    paint(canvas, mesh, outerR, view);
+
+    const label = v.bore_size_mode === 'diameter' ? 'diameter' : 'radius';
+    const entries = [['Insert height', mm(height)], ['Outer radius', mm(outerR)], ['Outer diameter', mm(2 * outerR)], ['Entered cutout ' + label, mm(toMillimetres(form, 'bore_size'))], ['Reference circle diameter', mm(2 * ref)], ['Edge-to-edge (corner-to-corner)', mm(2 * cornerR)], ['Across flats', mm(flats)], ['Minimum outer wall', mm(wall)]];
+    measures.replaceChildren();
+    for (const [k, val] of entries) { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = val; measures.append(dt, dd); }
+    formula.textContent = !poly ? 'Circle: the selected radius or diameter is the actual bore radius or diameter.'
+      : circ ? `Circumscribed (${n} sides): the reference circle is tangent to every flat. Across flats = reference circle diameter; corner-to-corner = reference circle diameter ÷ cos(π/${n}).`
+      : `Inscribed (${n} sides): every vertex lies on the reference circle. Corner-to-corner = reference circle diameter; across flats = reference circle diameter × cos(π/${n}).`;
+  }
+
+  function buildRegion() {
+    const d = dimensions();
+    if (d.wall <= 0) throw new Error('The shaft cutout is too large: its farthest corner must fit inside the outer circle');
+    let hole;
+    if (!d.poly) hole = circlePts(d.cornerR, false);
+    else { const start = Math.PI / 2 + Math.PI / d.edges; hole = Array.from({ length: d.edges }, (_, i) => [d.cornerR * Math.cos(start + i * 2 * Math.PI / d.edges), d.cornerR * Math.sin(start + i * 2 * Math.PI / d.edges)]); }
+    return { region: [[circlePts(d.outerR), hole]], height: d.height };
+  }
+
+  form.addEventListener('input', draw); form.addEventListener('change', draw);
+  form.addEventListener('submit', e => {
+    e.preventDefault(); status.className = 'status'; status.textContent = 'Building the STEP insert…'; button.disabled = true;
+    setTimeout(() => {
+      try { const { region, height } = buildRegion(); download(stepFile(region, height, 'shaft_insert'), 'shaft_insert.step'); status.textContent = 'STEP file generated and downloaded.'; }
+      catch (err) { status.className = 'status error'; status.textContent = err.message; }
+      finally { button.disabled = false; }
+    }, 20);
+  });
+  root.redraw = draw;
+  window.__insert = { buildRegion, stepFile };
+  $('.generate-stl').addEventListener('click', () => {
+    status.className = 'status'; status.textContent = 'Building the STL…';
+    setTimeout(() => { try { const { region, height } = buildRegion(); const r = stepToStl(stepFile(region, height, 'shaft_insert')); downloadBlob(r.buffer, 'model/stl', 'shaft_insert.stl'); status.textContent = 'STL file generated and downloaded.'; } catch (err) { status.className = 'status error'; status.textContent = err.message; } }, 20);
+  });
+})();
+
+/* ---------- CONVERTER UI ---------- */
+(() => {
+  const root = document.getElementById('tool-convert'), $ = s => root.querySelector(s);
+  const input = $('.file'), btn = $('.convert-btn'), status = $('.status'), dropText = $('.drop-text'), drop = $('.drop');
+  let file = null;
+  const pick = f => { if (!f) return; file = f; dropText.textContent = f.name; btn.disabled = false; status.className = 'status'; status.textContent = ''; };
+  input.addEventListener('change', () => pick(input.files[0]));
+  drop.addEventListener('dragover', e => { e.preventDefault(); });
+  drop.addEventListener('drop', e => { e.preventDefault(); pick(e.dataTransfer.files[0]); });
+  btn.addEventListener('click', async () => {
+    status.className = 'status'; status.textContent = 'Converting…'; btn.disabled = true;
+    try {
+      const text = await file.text();
+      await new Promise(r => setTimeout(r, 20));
+      const res = stepToStl(text);
+      downloadBlob(res.buffer, 'model/stl', file.name.replace(/\.[^.]+$/, '') + '.stl');
+      status.textContent = `Done: ${res.triangles.toLocaleString()} triangles from ${res.faces} faces.` + (res.skipped ? ` ${res.skipped} face(s) skipped.` : '') + (res.warnings.length ? ' ' + res.warnings.join(' ') : '');
+      if (res.skipped || res.warnings.length) status.className = 'status error';
+    } catch (err) { status.className = 'status error'; status.textContent = err.message; }
+    finally { btn.disabled = false; }
+  });
+})();
+/* ---------- tabs ---------- */
+const tabs = document.querySelectorAll('.tabs button');
+tabs.forEach(b => b.addEventListener('click', () => {
+  tabs.forEach(t => t.classList.toggle('active', t === b));
+  for (const name of ['wheel', 'insert', 'convert']) { const el = document.getElementById('tool-' + name); el.hidden = name !== b.dataset.tab; if (!el.hidden) el.redraw && el.redraw(); }
+}));
+document.getElementById('tool-wheel').redraw();
+window.addEventListener('resize', () => { for (const name of ['wheel', 'insert', 'convert']) { const el = document.getElementById('tool-' + name); if (!el.hidden) el.redraw && el.redraw(); } });
+})();
 </script>
 </body>
 </html>
