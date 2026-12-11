@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shaft Insert STEP Generator</title>
+  <style>
+    :root { color-scheme:light; --ink:#182321; --muted:#65736e; --line:#dce5e0; --accent:#087f68; --soft:#f2f7f4; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f5f7f5; color:var(--ink); font:16px/1.45 system-ui,Segoe UI,sans-serif; }
+    main { width:min(1050px,calc(100% - 32px)); margin:34px auto; }
+    h1 { margin:0 0 5px; font-size:clamp(1.6rem,3vw,2.15rem); }
+    header { margin-bottom:22px; } header p,.muted { margin:0; color:var(--muted); }
+    .layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(290px,.9fr); gap:18px; align-items:start; }
+    section { padding:21px; background:white; border:1px solid var(--line); border-radius:16px; box-shadow:0 6px 22px #17352a0a; }
+    h2 { margin:0 0 15px; font-size:1.1rem; }
+    .fields { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    label { display:block; font-size:.9rem; font-weight:650; }
+    input,select { width:100%; margin-top:6px; padding:10px; border:1px solid #cbd7d1; border-radius:9px; background:white; color:var(--ink); font:inherit; }
+    input:focus,select:focus { outline:3px solid #087f6825; border-color:var(--accent); }
+    small { display:block; margin-top:4px; color:var(--muted); font-weight:400; line-height:1.35; }
+    .field-wide { grid-column:1/-1; }
+    .fit-help { display:grid; grid-template-columns:76px 1fr; align-items:center; gap:10px; margin-top:10px; padding:9px 11px; border-radius:10px; background:var(--soft); color:#354943; font-size:.82rem; }
+    .fit-help svg { width:76px; height:58px; }
+    .fit-help p { margin:0; }
+    .fit-help strong { color:var(--ink); }
+    button { width:100%; margin-top:18px; padding:12px 16px; border:0; border-radius:10px; background:var(--accent); color:white; font:700 1rem system-ui,sans-serif; cursor:pointer; }
+    button:hover { background:#066c59; } button:disabled { opacity:.65; cursor:wait; }
+    #status { min-height:1.4em; margin-top:12px; color:var(--muted); font-size:.92rem; } #status.error { color:#a33327; }
+    .preview { display:grid; place-items:center; min-height:300px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+    .preview { perspective:700px; overflow:hidden; touch-action:none; cursor:grab; }
+    .preview:active { cursor:grabbing; }
+    .preview canvas { width:min(100%,420px); height:300px; touch-action:none; cursor:grab; }
+    .preview canvas:active { cursor:grabbing; }
+    .preview-tip { margin:7px 0 0; color:var(--muted); font-size:.8rem; text-align:center; }
+    svg { width:min(100%,340px); height:auto; display:block; }
+    .measure { margin:0; display:grid; grid-template-columns:1fr auto; gap:8px 14px; font-size:.93rem; }
+    .measure dt { color:var(--muted); } .measure dd { margin:0; font-variant-numeric:tabular-nums; text-align:right; }
+    .formula { padding:12px; margin-top:15px; border-radius:10px; background:var(--soft); color:#354943; font-size:.89rem; }
+    .note { margin-top:13px; font-size:.85rem; }
+    @media(max-width:740px) { main { margin:22px auto; } .layout { grid-template-columns:1fr; } }
+    @media(max-width:430px) { .fields { grid-template-columns:1fr; } .field-wide { grid-column:auto; } section { padding:16px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Shaft Insert STEP Generator</h1>
+    <p>Create a round insert with a circle or regular polygon shaft opening. Dimensions are in millimetres.</p>
+  </header>
+  <div class="layout">
+    <section>
+      <h2>Insert dimensions</h2>
+      <form id="insert-form">
+        <div class="fields">
+          <label>Outer size
+            <input name="outer_size" type="number" min="0.01" step="any" value="10" required>
+          </label>
+          <label>Outer size means
+            <select name="outer_size_mode"><option value="diameter">Diameter</option><option value="radius">Radius</option></select>
+          </label>
+          <label>Insert height
+            <input name="height" type="number" min="0.01" step="any" value="10" required>
+          </label>
+          <label>Shaft cutout shape
+            <select name="bore_shape" id="bore-shape"><option value="polygon" selected>FTC hex shaft</option><option value="circle">Round shaft / screw</option><option value="polygon-custom">Custom regular polygon</option></select>
+          </label>
+          <label>Spacer preset
+            <select id="spacer-preset"><option value="hex-press">Hex shaft · press fit (7.0 mm)</option><option value="hex-slide" selected>Hex shaft · sliding fit (7.1 mm)</option><option value="hex-loose">Hex shaft · loose fit (7.2 mm)</option><option value="screw">Screw spacer · round bore (5.0 mm approx.)</option><option value="custom">Custom dimensions</option></select>
+          </label>
+          <label>Shaft cutout size
+                <input name="bore_size" type="number" min="0.01" step="any" value="7.1" required>
+          </label>
+          <label>Cutout size means
+            <select name="bore_size_mode"><option value="diameter" selected>Diameter</option><option value="radius">Radius</option></select>
+          </label>
+          <div class="field-wide" id="polygon-options" hidden>
+            <div class="fields">
+              <label>Polygon edges
+                <input name="polygon_edges" type="number" min="3" step="1" value="6">
+              </label>
+              <label>Polygon fit
+                <select name="polygon_fit">
+                  <option value="inscribed">Inscribed in the size circle</option>
+                  <option value="circumscribed" selected>Circumscribed around the size circle</option>
+                </select>
+              </label>
+              <div class="fit-help field-wide" id="fit-help">
+                <svg id="fit-icon" viewBox="0 0 76 58" role="img" aria-label="Inscribed polygon: vertices touch the reference circle">
+                  <circle cx="38" cy="29" r="20" fill="none" stroke="#879890" stroke-width="1.5" stroke-dasharray="3 2" />
+                  <polygon id="fit-polygon" points="38,7 57,18 57,40 38,51 19,40 19,18" fill="#d6eee6" stroke="#087f68" stroke-width="2" />
+                </svg>
+                <p><strong id="fit-title">Inscribed:</strong> <span id="fit-description">the polygon’s corners touch the reference circle.</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button id="generate" type="submit">Generate STEP file</button>
+        <div id="status" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+    <div>
+      <section>
+        <h2>3D preview</h2>
+        <div class="preview"><canvas id="preview" aria-label="Interactive 3D shaft insert preview"></canvas></div>
+        <p class="preview-tip">Drag the preview to rotate it. Double click to reset.</p>
+      </section>
+      <section style="margin-top:18px">
+        <h2>How the dimensions are used</h2>
+        <dl class="measure" id="measurements"></dl>
+        <div class="formula" id="formula"></div>
+        <p class="note muted">The outer wall thickness shown is the minimum radial material from the farthest bore corner to the outside. A positive wall is required.</p>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+  const form=document.querySelector('#insert-form'), preview=document.querySelector('#preview');
+  const polygonOptions=document.querySelector('#polygon-options'), shape=document.querySelector('#bore-shape'), preset=document.querySelector('#spacer-preset');
+  const fitSelect=form.querySelector('[name="polygon_fit"]'), fitIcon=document.querySelector('#fit-icon');
+  const fitTitle=document.querySelector('#fit-title'), fitDescription=document.querySelector('#fit-description');
+  const measures=document.querySelector('#measurements'), formula=document.querySelector('#formula');
+  const status=document.querySelector('#status'), button=document.querySelector('#generate'), ns='http://www.w3.org/2000/svg';
+  const mm=x=>`${x.toFixed(3)} mm`;
+  shape.addEventListener('change',()=>{if(shape.value==='polygon-custom'){shape.value='polygon';preset.value='custom';} else if(shape.value==='circle'){preset.value='screw';form.elements.bore_size.value='5';form.elements.bore_size_mode.value='diameter';} else {preset.value='hex-slide';form.elements.bore_size.value='7.1';form.elements.bore_size_mode.value='diameter';form.elements.polygon_edges.value='6';form.elements.polygon_fit.value='circumscribed';}draw();});
+  preset.addEventListener('change',()=>{const p=preset.value;if(p==='custom')return;if(p==='screw'){shape.value='circle';form.elements.bore_size.value='5';form.elements.bore_size_mode.value='diameter';}else{shape.value='polygon';form.elements.polygon_edges.value='6';form.elements.polygon_fit.value='circumscribed';form.elements.bore_size_mode.value='diameter';form.elements.bore_size.value=p==='hex-press'?'7':p==='hex-slide'?'7.1':'7.2';}draw();});
+
+  function draw() {
+    polygonOptions.hidden=shape.value!=='polygon';
+    const v=Object.fromEntries(new FormData(form).entries());
+    const input=Number(v.bore_size), ref=input/(v.bore_size_mode==='diameter'?2:1);
+    const outerInput=Number(v.outer_size), outerR=outerInput/(v.outer_size_mode==='diameter'?2:1);
+    const n=Math.max(3,Math.min(64,Math.floor(Number(v.polygon_edges)||6)));
+    const poly=v.bore_shape==='polygon', circ=v.polygon_fit==='circumscribed';
+    fitTitle.textContent=circ?'Circumscribed:':'Inscribed:';
+    fitDescription.textContent=circ?'the polygon’s flats touch the reference circle.':'the polygon’s corners touch the reference circle.';
+    fitIcon.setAttribute('aria-label',circ?'Circumscribed polygon: flats touch the reference circle':'Inscribed polygon: vertices touch the reference circle');
+    const iconN=6, iconR=22, iconA=Math.PI/2+Math.PI/iconN;
+    const iconCornerR=circ?iconR/Math.cos(Math.PI/iconN):iconR;
+    const iconPoints=Array.from({length:iconN},(_,i)=>`${38+iconCornerR*Math.cos(iconA+i*2*Math.PI/iconN)},${29-iconCornerR*Math.sin(iconA+i*2*Math.PI/iconN)}`).join(' ');
+    document.querySelector('#fit-polygon').setAttribute('points',iconPoints);
+    document.querySelector('#fit-help').hidden=!poly;
+    const cornerR=poly&&circ?ref/Math.cos(Math.PI/n):ref;
+    const flats=poly?(circ?2*ref:2*ref*Math.cos(Math.PI/n)):2*ref;
+    const corners=2*cornerR, wall=outerR-cornerR;
+    drawSolidPreview(preview,outerR,Number(v.height)||0,ref,poly,n,circ);
+    const label=v.bore_size_mode==='diameter'?'diameter':'radius';
+    const entries=[['Insert height',mm(Number(v.height)||0)],['Outer radius',mm(outerR)],['Outer diameter',mm(2*outerR)],['Entered cutout '+label,mm(input)],['Reference circle diameter',mm(2*ref)],['Edge-to-edge (corner-to-corner)',mm(corners)],['Across flats',mm(flats)],['Minimum outer wall',mm(wall)]];
+    measures.replaceChildren();
+    for(const [name,value] of entries){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=name;dd.textContent=value;measures.append(dt,dd);}
+    if(!poly) formula.textContent=`Circle: the selected radius or diameter is the actual bore radius or diameter.`;
+    else if(circ) formula.textContent=`Circumscribed (${n} sides): the reference circle is tangent to every flat. Its radius is the polygon apothem. Across flats = reference circle diameter; corner-to-corner = reference circle diameter ÷ cos(π/${n}).`;
+    else formula.textContent=`Inscribed (${n} sides): every vertex lies on the reference circle. Corner-to-corner = reference circle diameter; across flats = reference circle diameter × cos(π/${n}).`;
+  }
+  let viewX=-0.7,viewY=-0.35,dragAt=null;
+  function drawSolidPreview(canvas,radius,height,boreRadius,isPolygon,edges,isCircumscribed){
+    const rect=canvas.getBoundingClientRect(),dpr=window.devicePixelRatio||1,w=Math.max(1,rect.width),h=Math.max(1,rect.height);
+    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+    if(!(radius>0&&height>0))return;
+    const apothem=isCircumscribed?boreRadius:boreRadius*Math.cos(Math.PI/edges),sides=isPolygon?Math.max(edges,3):48,steps=96;
+    const innerAt=a=>{if(!isPolygon)return boreRadius;const step=2*Math.PI/edges,normal=Math.PI/2+Math.round((a-Math.PI/2)/step)*step;return apothem/Math.max(.05,Math.cos(a-normal));};
+    const mesh=[];const quad=(a,b,c,d,color)=>{mesh.push({p:[a,b,c],color},{p:[a,c,d],color});};
+    const outer=[],innerTop=[],innerBottom=[],outerBottom=[];
+    for(let i=0;i<steps;i++){const a=2*Math.PI*i/steps;outer.push([radius*Math.cos(a),radius*Math.sin(a),height/2]);outerBottom.push([radius*Math.cos(a),radius*Math.sin(a),-height/2]);const q=innerAt(a);innerTop.push([q*Math.cos(a),q*Math.sin(a),height/2]);innerBottom.push([q*Math.cos(a),q*Math.sin(a),-height/2]);}
+    for(let i=0;i<steps;i++){const j=(i+1)%steps;quad(outer[i],outer[j],innerTop[j],innerTop[i],'#314b43');quad(outerBottom[j],outerBottom[i],innerBottom[i],innerBottom[j],'#263b35');quad(outer[i],outerBottom[i],outerBottom[j],outer[j],'#1b302a');quad(innerTop[i],innerBottom[i],innerBottom[j],innerTop[j],'#087f68');}
+    const project=p=>{let [x,y,z]=p;let yy=y*Math.cos(viewX)-z*Math.sin(viewX),zz=y*Math.sin(viewX)+z*Math.cos(viewX);let xx=x*Math.cos(viewY)+zz*Math.sin(viewY);zz=-x*Math.sin(viewY)+zz*Math.cos(viewY);const sc=Math.min(w,h)*.39/radius;return [w/2+xx*sc,h/2-yy*sc,zz];};
+    const painted=mesh.map(f=>({points:f.p.map(project),color:f.color})).sort((a,b)=>a.points.reduce((s,p)=>s+p[2],0)-b.points.reduce((s,p)=>s+p[2],0));
+    for(const f of painted){ctx.beginPath();ctx.moveTo(f.points[0][0],f.points[0][1]);for(let i=1;i<f.points.length;i++)ctx.lineTo(f.points[i][0],f.points[i][1]);ctx.closePath();ctx.fillStyle=f.color;ctx.fill();ctx.strokeStyle='#142720';ctx.lineWidth=.35;ctx.stroke();}
+  }
+  preview.addEventListener('pointerdown',e=>{dragAt=[e.clientX,e.clientY];preview.setPointerCapture(e.pointerId);});
+  preview.addEventListener('pointermove',e=>{if(!dragAt)return;viewY+=(e.clientX-dragAt[0])*.012;viewX=Math.max(-1.45,Math.min(1.45,viewX+(e.clientY-dragAt[1])*.012));dragAt=[e.clientX,e.clientY];draw();});
+  preview.addEventListener('pointerup',()=>dragAt=null);preview.addEventListener('pointercancel',()=>dragAt=null);preview.addEventListener('dblclick',()=>{viewX=-.7;viewY=-.35;draw();});
+  form.addEventListener('input',draw); form.addEventListener('change',draw); draw();
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(location.protocol==='file:'){status.className='error';status.textContent='Start the local generator with “Run Shaft Insert Frontend.bat”; do not open this HTML file directly.';return;}
+    status.className='';status.textContent='Building the STEP insert…';button.disabled=true;
+    const data=Object.fromEntries(new FormData(form).entries());
+    try {
+      const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      if(!response.ok){const info=await response.json();throw new Error(info.error||'Generation failed');}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='shaft_insert.step';link.click();URL.revokeObjectURL(url);status.textContent='STEP file generated and downloaded.';
+    } catch(error) {
+      status.className='error';status.textContent=error instanceof TypeError?'Cannot reach the local generator. Keep its command window open and restart it if needed.':error.message;
+    } finally {button.disabled=false;}
+  });
+</script>
+</body>
+</html>
